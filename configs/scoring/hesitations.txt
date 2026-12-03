@@ -1,2 +1,5 @@
 # Non-lexical hesitation sounds dropped by the scorer on both sides, one per line.
 # Defined on development data only and frozen with the scorer.
+# Spellings follow docs/transcription_guide.md. Never add ام (it folds to أم, "mother").
+اا
+امم
