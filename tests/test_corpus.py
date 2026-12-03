@@ -1,5 +1,108 @@
 """Tests for echo.corpus: manifest checks and the test-partition guard.
 
 Uses small synthetic manifests in a temporary folder, never real data.
-Added in Phase 1.
 """
+
+import csv
+import json
+
+import numpy as np
+import pytest
+import soundfile as sf
+
+from echo import corpus, paths
+
+MANIFEST = ["speaker_id", "partition", "clip_id", "source_recording", "start", "end", "duration",
+            "environment", "wav_path", "transcript_version", "mixed_language",
+            "second_annotated", "status", "exclusion_reason"]
+TRANSCRIPTS = ["clip_id", "transcript_version", "pass", "annotator", "text"]
+
+
+def write_csv(path, header, rows):
+    with open(path, "w", newline="", encoding="utf-8") as f:
+        w = csv.DictWriter(f, fieldnames=header)
+        w.writeheader()
+        w.writerows(rows)
+
+
+def clip(speaker, partition, cid, duration=8.0, status="ok", reason=""):
+    return {"speaker_id": speaker, "partition": partition, "clip_id": cid,
+            "source_recording": "r.ogg", "start": 0, "end": duration, "duration": duration,
+            "environment": "home", "wav_path": f"clips/{cid}.wav", "transcript_version": "v1",
+            "mixed_language": "0", "second_annotated": "0", "status": status,
+            "exclusion_reason": reason}
+
+
+@pytest.fixture
+def data(tmp_path, monkeypatch):
+    root, config = tmp_path / "data", tmp_path / "configs"
+    (root / "clips").mkdir(parents=True)
+    (root / "manifests").mkdir()
+    config.mkdir()
+    (config / "split.json").write_text(json.dumps(
+        {"seed": 42, "train": ["S02"], "val": ["S03"], "test": ["S01"]}))
+    monkeypatch.setattr(paths, "DATA_ROOT", root)
+    monkeypatch.setattr(paths, "MANIFEST_DIR", root / "manifests")
+    monkeypatch.setattr(paths, "CONFIG_DIR", config)
+    for cid in ("S02_0001", "S03_0001", "S01_0001"):
+        sf.write(root / "clips" / f"{cid}.wav", np.zeros(16000 * 8, dtype=np.float32), 16000)
+    write_csv(root / "manifests" / "diary_manifest.csv", MANIFEST, [
+        clip("S02", "train", "S02_0001"), clip("S03", "val", "S03_0001"),
+        clip("S01", "test", "S01_0001")])
+    write_csv(root / "manifests" / "transcripts.csv", TRANSCRIPTS, [
+        {"clip_id": "S02_0001", "transcript_version": "v1", "pass": "first", "annotator": "YM", "text": "اول"},
+        {"clip_id": "S02_0001", "transcript_version": "v1", "pass": "second", "annotator": "MZ", "text": "تاني"},
+        {"clip_id": "S02_0001", "transcript_version": "v1", "pass": "adjudicated", "annotator": "MM", "text": "نهائي"},
+        {"clip_id": "S03_0001", "transcript_version": "v1", "pass": "first", "annotator": "YM", "text": "فال"},
+        {"clip_id": "S01_0001", "transcript_version": "v1", "pass": "first", "annotator": "YM", "text": "تست"}])
+    return root, config
+
+
+def test_test_partition_locked_until_frozen(data):
+    _, config = data
+    with pytest.raises(corpus.TestPartitionLocked):
+        corpus.diary_clips("test")
+    with pytest.raises(corpus.TestPartitionLocked):
+        corpus.emotion_clips("test")
+    (config / "frozen.json").write_text("{}")
+    assert [c["clip_id"] for c in corpus.diary_clips("test")] == ["S01_0001"]
+
+
+def test_unknown_partition_raises(data):
+    with pytest.raises(ValueError):
+        corpus.diary_clips("dev")
+
+
+def test_reference_prefers_adjudicated(data):
+    assert corpus.diary_clips("train")[0]["reference"] == "نهائي"
+    assert corpus.diary_clips("val")[0]["reference"] == "فال"
+
+
+def test_consistent_corpus_has_no_problems(data):
+    assert corpus.check() == []
+
+
+def test_check_finds_problems(data):
+    root, _ = data
+    sf.write(root / "clips" / "S02_0002.wav", np.zeros(16000 * 8, dtype=np.float32), 8000)
+    write_csv(root / "manifests" / "diary_manifest.csv", MANIFEST, [
+        clip("S02", "train", "S02_0001"),
+        clip("S02", "val", "S02_0002"),            # wrong partition, 8 kHz, no transcript
+        clip("S03", "val", "S03_0001", duration=25),  # too long
+        clip("S03", "val", "S03_0001"),            # duplicate id
+        clip("S99", "train", "S99_0001"),          # unknown speaker, missing audio
+        clip("S01", "test", "S01_0001", status="excluded"),  # no reason
+    ])
+    text = "\n".join(corpus.check())
+    for expected in ["S02_0002: partition val but split.json says train", "8000 Hz",
+                     "no transcript", "outside 5 to 20", "S03_0001 appears 2 times",
+                     "S99 is not in configs/split.json", "missing audio",
+                     "excluded with a reason", "speaker S02 appears in"]:
+        assert expected in text, expected
+
+
+def test_check_never_returns_reference_text(data):
+    root, _ = data
+    write_csv(root / "manifests" / "diary_manifest.csv", MANIFEST,
+              [clip("S01", "train", "S01_0001")])
+    assert "تست" not in "\n".join(corpus.check())

@@ -8,11 +8,14 @@
   "return_timestamps": false,
   "prompt": null,
   "condition_on_previous_text": false,
+  "dtype": "float16",
   "sample_rate": 16000,
   "channels": 1,
   "systems": {
-    "A": "openai/whisper-small",
-    "B": "MAdel121/whisper-small-egyptian-arabic",
-    "C": "openai/whisper-small + LoRA"
+    "A": {"model": "openai/whisper-small", "lora": false},
+    "B": {"model": "MAdel121/whisper-small-egyptian-arabic", "lora": false},
+    "C": {"model": "openai/whisper-small", "lora": true},
+    "A-M": {"model": "openai/whisper-medium", "lora": false},
+    "C-M": {"model": "openai/whisper-medium", "lora": true}
   }
 }

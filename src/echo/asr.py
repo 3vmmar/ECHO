@@ -1,13 +1,74 @@
-"""Speech recognition systems A, B and C under the fixed decoding protocol.
+"""Speech recognition systems under the fixed decoding protocol.
 
-Planned interface
-- Recognizer(system, adapter_dir=None): "A" is openai/whisper-small, "B" is
-  MAdel121/whisper-small-egyptian-arabic and "C" is Whisper Small plus the
-  LoRA adapter in adapter_dir.
-- Recognizer.transcribe(audio): the transcript as a string.
+Interface
+- Recognizer(system, adapter_dir=None): a system from configs/protocol.json.
+  "A" is openai/whisper-small, "B" is MAdel121/whisper-small-egyptian-arabic
+  and "C" is Whisper Small plus the LoRA adapter in adapter_dir. "A-M" and
+  "C-M" are the same as A and C with Whisper Medium.
+- Recognizer.transcribe(audio): the transcript of one 16 kHz mono array, or a
+  list of transcripts for a list of arrays.
+- Recognizer.info: model, revision, adapter, dtype and decoding settings, to
+  be stored with every prediction file.
 
 Decoding settings come only from configs/protocol.json (Arabic, transcribe,
 beam size 5, no sampling, no timestamps, no prompt, no previous-text
-conditioning) and are identical for every system. Model revisions and
-generation settings are recorded with every prediction file.
+conditioning) and are identical for every system. Clips are at most 20 s, so
+every clip is decoded in a single 30 s window and no previous text exists to
+condition on.
 """
+
+import json
+from pathlib import Path
+
+import torch
+from transformers import WhisperForConditionalGeneration, WhisperProcessor
+
+from echo import paths, records
+
+
+def protocol():
+    return json.loads((paths.CONFIG_DIR / "protocol.json").read_text(encoding="utf-8"))
+
+
+def protocol_hash():
+    return records.file_hash(paths.CONFIG_DIR / "protocol.json")
+
+
+def generation_settings(p=None):
+    p = p or protocol()
+    return {"language": p["language"], "task": p["task"], "num_beams": p["num_beams"],
+            "do_sample": p["do_sample"], "return_timestamps": p["return_timestamps"]}
+
+
+class Recognizer:
+    def __init__(self, system, adapter_dir=None):
+        p = protocol()
+        spec = p["systems"][system]
+        if spec["lora"] != (adapter_dir is not None):
+            raise ValueError(f"system {system} {'needs' if spec['lora'] else 'takes no'} adapter_dir")
+        self.device = "cuda" if torch.cuda.is_available() else "cpu"
+        self.dtype = getattr(torch, p["dtype"]) if self.device == "cuda" else torch.float32
+        self.processor = WhisperProcessor.from_pretrained(spec["model"])
+        model = WhisperForConditionalGeneration.from_pretrained(spec["model"], torch_dtype=self.dtype)
+        revision = model.config._commit_hash
+        adapter = None
+        if adapter_dir is not None:
+            from peft import PeftModel
+            model = PeftModel.from_pretrained(model, adapter_dir).merge_and_unload()
+            adapter = {"dir": str(adapter_dir), "sha256": records.dir_hash(Path(adapter_dir))}
+        self.model = model.to(self.device).eval()
+        self.settings = generation_settings(p)
+        self.info = {"system": system, "model": spec["model"], "revision": revision,
+                     "adapter": adapter, "dtype": str(self.dtype).replace("torch.", ""),
+                     "device": self.device, "generation": self.settings,
+                     "protocol_version": p["protocol_version"], "protocol_hash": protocol_hash()}
+
+    @torch.no_grad()
+    def transcribe(self, audio):
+        single = not isinstance(audio, list)
+        batch = [audio] if single else audio
+        feats = self.processor(batch, sampling_rate=16000, return_tensors="pt").input_features
+        ids = self.model.generate(input_features=feats.to(self.device, self.dtype), **self.settings)
+        texts = [t.strip() for t in self.processor.batch_decode(ids, skip_special_tokens=True)]
+        return texts[0] if single else texts
+

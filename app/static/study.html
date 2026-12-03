@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ECHO study</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<main>
+  <header>
+    <h1>ECHO correction study</h1>
+    <p class="muted">Listen to each clip and correct the transcript until it matches what was said. Then press Done.</p>
+  </header>
+  <section class="card" id="item" hidden>
+    <p class="muted" id="progress"></p>
+    <audio id="audio" controls></audio>
+    <textarea id="text" dir="auto" rows="5"></textarea>
+    <div class="row"><button id="done">Done</button></div>
+  </section>
+  <p id="message" class="muted"></p>
+</main>
+<script>
+const $ = (id) => document.getElementById(id);
+const participant = new URLSearchParams(location.search).get("p");
+let index = 0, shownAt = 0, replays = 0;
+
+async function show() {
+  const res = await fetch(`/api/study/${participant}/${index}`);
+  if (!res.ok) { $("item").hidden = true; $("message").textContent = index ? "All done. Thank you." : "Unknown participant."; return; }
+  const item = await res.json();
+  $("progress").textContent = `Clip ${item.index + 1} of ${item.total}`;
+  $("audio").src = item.audio;
+  $("text").value = item.text;
+  replays = 0;
+  $("item").hidden = false;
+  shownAt = performance.now();
+}
+$("audio").onplay = () => { replays += 1; };
+$("done").onclick = async () => {
+  await fetch(`/api/study/${participant}/${index}`, {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ final_text: $("text").value, seconds: (performance.now() - shownAt) / 1000,
+                           replays: Math.max(0, replays - 1) }),
+  });
+  index += 1;
+  show();
+};
+if (participant) show(); else $("message").textContent = "Open this page as /study?p=<participant id>.";
+</script>
+</body>
+</html>
