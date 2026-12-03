@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ECHO diary</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<main>
+  <header>
+    <h1>ECHO</h1>
+    <p class="muted">Egyptian Arabic voice diary. Everything stays on this computer.</p>
+    <p class="muted" id="status"></p>
+  </header>
+
+  <section class="card">
+    <h2>New entry</h2>
+    <p class="muted">Speak for 5 to 20 seconds. Recording stops by itself at 20 seconds.</p>
+    <div class="row">
+      <button id="rec">Record</button>
+      <span id="timer">0.0 s</span>
+    </div>
+    <p id="message" class="muted"></p>
+    <div id="draft" hidden>
+      <audio id="draftAudio" controls></audio>
+      <label for="draftText">Transcript (edit if needed)</label>
+      <textarea id="draftText" dir="auto" rows="4"></textarea>
+      <p id="draftStyle" class="muted"></p>
+      <p id="draftSentiment" class="muted"></p>
+      <div class="row">
+        <button id="save">Save</button>
+        <button id="discard" class="secondary">Discard</button>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Saved entries</h2>
+    <div id="entries"></div>
+  </section>
+</main>
+<script src="/static/diary.js"></script>
+</body>
+</html>

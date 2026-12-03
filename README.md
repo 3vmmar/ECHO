@@ -6,7 +6,7 @@ ECHO is a DSAI 456 course project. A student records a short spoken diary entry 
 
 The main task is accurate Egyptian Arabic transcription. A secondary classifier shows the expressed vocal style (happy, sad, angry or neutral), and optional text sentiment is shown separately. Neither output is a diagnosis or a measure of how the user actually feels.
 
-> **Status: early development.** This repository holds the project protocol, the frozen speaker split, environment records, GPU profiling and the planned code structure. Modules and notebooks describe what they will do but are not implemented yet. The repository contains no audio, transcripts, checkpoints or results.
+> **Status: code complete, data collection in progress.** Every module, script, notebook and the local app are implemented and tested on synthetic data and one pilot recording. Results are produced as the corpus is collected. The repository contains no audio, transcripts, checkpoints or predictions.
 
 ## Research question
 
@@ -17,6 +17,10 @@ Does diary-specific LoRA adaptation improve transcription of Egyptian Arabic spe
 | A | [`openai/whisper-small`](https://huggingface.co/openai/whisper-small) | None |
 | B | [`MAdel121/whisper-small-egyptian-arabic`](https://huggingface.co/MAdel121/whisper-small-egyptian-arabic) | None, evaluated as published |
 | C | `openai/whisper-small` + LoRA | Own diary training data only |
+| A-M | [`openai/whisper-medium`](https://huggingface.co/openai/whisper-medium) | None (added comparison) |
+| C-M | `openai/whisper-medium` + LoRA | Own diary training data only (added comparison) |
+
+A-M and C-M were added after the proposal to compare model sizes. They run under the same protocol and are reported alongside A, B and C, whose results are always reported in full.
 
 All three systems receive identical audio and identical decoding settings:
 
@@ -67,18 +71,39 @@ C:\ECHO_DATA
 
 Audio, consent records, checkpoints and predictions are never committed, and `.gitignore` blocks the common file types. File naming, manifest columns and consent handling are described in [`docs/data_protocol.md`](docs/data_protocol.md), and the spelling conventions in [`docs/transcription_guide.md`](docs/transcription_guide.md).
 
+## Pipeline
+
+| Step | Command |
+|---|---|
+| Cut a recording into clips with a blank transcription sheet | `python scripts/03_convert_audio.py <recording> <prefix>` |
+| Register the transcribed clips | `python scripts/03b_register_clips.py <clip folder> <S## or P##> --annotator <initials>` |
+| Register acted-emotion recordings | `python scripts/03c_register_emotion.py <folder>` |
+| Check the corpus | `python scripts/04_check_corpus.py` |
+| Baselines on validation | `python scripts/05_transcribe.py --system A --partition val`, then `B`, `A-M` |
+| Score a prediction file | `python scripts/06_score.py C:/ECHO_DATA/predictions/A_val.json` |
+| Train each LoRA configuration | `python scripts/07_train_lora.py s_r16_attn` (one per file in `configs/lora/`) |
+| Transcribe validation with the best adapter | `python scripts/05_transcribe.py --system C --partition val --adapter C:/ECHO_DATA/checkpoints/<run>/best` |
+| Commit, then freeze | `python scripts/08_freeze_protocol.py --small <run> [--medium <run>]` |
+| Test predictions, once per system | `python scripts/05_transcribe.py --system A --partition test` (A, B, C, and A-M, C-M if used) |
+| Final evaluation | `python scripts/09_final_evaluation.py` |
+| Vocal-style classifier | `python scripts/10_train_emotion.py`, then `--test` once after freezing |
+| Diary app | `python app/app.py --system C --adapter <frozen adapter_dir>` |
+
+Each notebook reads the outputs of these steps and adds tables and figures.
+
 ## Repository layout
 
 ```
 ECHO/
-├── app/                       Local diary app (Phase 6)
+├── app/                       Local diary app (Flask) with study mode
 ├── configs/
 │   ├── protocol.json          Fixed decoding settings and system definitions
 │   ├── split.json             Frozen speaker-to-partition assignment
 │   ├── *_header.csv           Column headers for the manifests and transcripts
-│   ├── emotion_sentences.csv  The 8 fixed emotion-corpus sentences
+│   ├── emotion_sentences.csv  The 8 fixed emotion-corpus sentences (to be filled in)
 │   ├── scoring/               Hesitation list and alternative spellings
-│   └── lora/                  One JSON file per LoRA training configuration
+│   ├── lora/                  The declared LoRA search space, one JSON file per run
+│   └── frozen.json            Written once by 08_freeze_protocol.py; unlocks the test partition
 ├── docs/                      Data protocol, transcription guide, decision log
 ├── logs/                      Environment records, GPU profile, run logs
 ├── notebooks/                 One notebook per phase
@@ -103,7 +128,7 @@ ECHO/
 └── README.md
 ```
 
-Each module's docstring states its planned interface. Callers and tests use only that interface; for example, the number normalizer and alignment code inside `scoring/` are reached through `normalize()` and `score()`. `corpus.py` is the single place that refuses the test partition until the protocol is frozen.
+Each module's docstring states its interface. Callers and tests use only that interface; for example, the number normalizer and alignment code inside `scoring/` are reached through `normalize()` and `score()`. `corpus.py` is the single place that refuses the test partition until the protocol is frozen.
 
 ## Getting started
 
@@ -124,18 +149,20 @@ pip install -e .
 | `scripts/00_env_info.py` | Records Python, CUDA, GPU and package versions to `logs/env_info.json` | Ready |
 | `scripts/01_make_split.py` | Creates `configs/split.json` with seed 42. Stops if the file already exists | Ready, already run |
 | `scripts/02_gpu_profile.py` | Measures peak GPU memory and step time for Whisper Small with LoRA. Writes `logs/gpu_profile.json` | Ready, already run |
-| `scripts/03_convert_audio.py` | Converts raw recordings to 16 kHz mono WAV | Planned, phase 1 |
-| `scripts/04_check_corpus.py` | Checks the manifests against the speaker split | Planned, phase 1 |
-| `scripts/05_transcribe.py` | Transcribes a partition with A, B or C | Planned, phase 1 |
-| `scripts/06_score.py` | Scores predictions: strict WER, relaxed WER and CER | Planned, phase 1 |
-| `scripts/07_train_lora.py` | Trains one LoRA configuration with validation early stopping | Planned, phase 3 |
-| `scripts/08_freeze_protocol.py` | Freezes the scorer, protocol and selected checkpoint before testing | Planned, phase 3 |
-| `scripts/09_final_evaluation.py` | Final held-out evaluation with the paired bootstrap | Planned, phase 4 |
-| `scripts/10_train_emotion.py` | Trains and evaluates the vocal-style classifier | Planned, phase 5 |
+| `scripts/03_convert_audio.py` | Converts a recording to 16 kHz mono WAV and cuts 5 to 20 second clips at pauses | Ready |
+| `scripts/03b_register_clips.py` | Adds transcribed clips to the diary manifest and transcripts | Ready |
+| `scripts/03c_register_emotion.py` | Converts and registers acted-emotion recordings | Ready |
+| `scripts/04_check_corpus.py` | Checks the manifests against the speaker split | Ready |
+| `scripts/05_transcribe.py` | Transcribes a partition with one system; never overwrites | Ready |
+| `scripts/06_score.py` | Scores predictions: strict WER, relaxed WER and CER | Ready |
+| `scripts/07_train_lora.py` | Trains one LoRA configuration with validation early stopping | Ready |
+| `scripts/08_freeze_protocol.py` | Freezes the scorer, protocol and selected checkpoint before testing | Ready |
+| `scripts/09_final_evaluation.py` | Final held-out evaluation with the paired bootstrap | Ready |
+| `scripts/10_train_emotion.py` | Trains and evaluates the vocal-style classifier | Ready |
 
 ## Notebooks
 
-One notebook per phase in `notebooks/`, from `00_corpus_overview` to `06_usability_study`. Each holds a section outline for now and will call the code in `src/echo`. Notebook outputs can contain private transcripts, so clear all outputs before committing.
+One notebook per phase in `notebooks/`, from `00_corpus_overview` to `06_usability_study`. Each calls the code in `src/echo` and reads the outputs of the scripts above. Run them from the `notebooks/` folder or the repository root. Notebook outputs can contain private transcripts, so clear all outputs before committing.
 
 ## Compute
 
@@ -146,12 +173,14 @@ At batch size 1 with gradient checkpointing and bf16 autocast, Whisper Small wit
 - [x] Environment and package versions recorded
 - [x] Speaker split fixed (14 / 4 / 6)
 - [x] GPU memory profiling
-- [ ] Scoring and data tools: normalization, WER and CER, manifest checks, audio conversion, inference runner for A, B and C
-- [ ] Pilot: confirm B runs, time transcription, draft scoring rules on pilot data only
-- [ ] LoRA training with validation-based selection and early stopping
-- [ ] Final evaluation with a paired bootstrap over whole test speakers
-- [ ] Vocal-style classifier (SVM on MFCC and prosody features)
-- [ ] Local diary app with editing, playback, save and delete
+- [x] Scoring and data tools: normalization, WER and CER, manifest checks, audio conversion, inference runner
+- [x] LoRA training with validation-based selection and early stopping (code)
+- [x] Final evaluation with a paired bootstrap over whole test speakers (code)
+- [x] Vocal-style classifier: SVM on MFCC and prosody features (code)
+- [x] Local diary app with editing, playback, save, delete and study mode
+- [ ] Pilot: first recording transcribed; confirm B runs and draft scoring rules on pilot data only
+- [ ] Collect and transcribe the 24-speaker corpus and the emotion corpus
+- [ ] Train, select and freeze; then the final evaluation and usability study
 
 ## Limitations
 

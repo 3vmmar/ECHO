@@ -1,0 +1,16 @@
+:root { --ink: #1d232b; --muted: #5d6773; --line: #d8dde3; --accent: #2f6fd6; --danger: #b3261e; }
+* { box-sizing: border-box; }
+body { margin: 0; font: 16px/1.5 system-ui, "Segoe UI", Tahoma, sans-serif; color: var(--ink); background: #f6f7f9; }
+main { max-width: 720px; margin: 0 auto; padding: 24px 16px 64px; }
+h1 { margin: 0 0 4px; font-size: 28px; }
+h2 { font-size: 18px; margin: 24px 0 8px; }
+.muted { color: var(--muted); font-size: 14px; margin: 4px 0; }
+.card { background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 16px; margin: 12px 0; }
+.row { display: flex; gap: 8px; align-items: center; margin-top: 8px; }
+button { font: inherit; padding: 8px 16px; border-radius: 6px; border: 1px solid var(--accent); background: var(--accent); color: #fff; cursor: pointer; }
+button.secondary { background: #fff; color: var(--accent); }
+button.danger { background: #fff; color: var(--danger); border-color: var(--danger); }
+audio { width: 100%; margin: 8px 0; }
+label { display: block; font-size: 14px; margin-top: 8px; }
+textarea { width: 100%; font: 18px/1.6 Tahoma, "Segoe UI", sans-serif; padding: 8px; border: 1px solid var(--line); border-radius: 6px; }
+#timer { font-variant-numeric: tabular-nums; color: var(--muted); }

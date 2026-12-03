@@ -1,9 +1,61 @@
-"""Transcribe one partition with system A, B or C.
+"""Transcribe one partition with one system under the fixed protocol.
 
-Phase 1, not implemented yet. Writes predictions to ECHO_DATA/predictions with
-the model revision, protocol hash and software versions. Refuses to overwrite
-an existing prediction file, and refuses the test partition until
-configs/frozen.json exists.
+Writes ECHO_DATA/predictions/<system>_<partition>[_<name>].json with the model
+revision, protocol hash and software versions. Refuses to overwrite an
+existing prediction file, and refuses the test partition until
+configs/frozen.json exists (enforced by echo.corpus). Every run is logged to
+logs/runs/runs.jsonl, including failures.
 
-Planned usage: python scripts/05_transcribe.py --system A --partition val
+Usage:
+    python scripts/05_transcribe.py --system A --partition val
+    python scripts/05_transcribe.py --system C --partition val --adapter <dir> --name r16
 """
+
+import argparse
+import sys
+import time
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+from echo import corpus, records  # noqa: E402
+from echo.asr import Recognizer  # noqa: E402
+from echo.audio import load  # noqa: E402
+from echo.paths import PREDICTIONS_DIR  # noqa: E402
+
+ap = argparse.ArgumentParser()
+ap.add_argument("--system", required=True)
+ap.add_argument("--partition", required=True, choices=corpus.ALL_PARTITIONS)
+ap.add_argument("--adapter")
+ap.add_argument("--name", default="")
+ap.add_argument("--batch-size", type=int, default=8)
+args = ap.parse_args()
+
+stem = f"{args.system}_{args.partition}" + (f"_{args.name}" if args.name else "")
+out = PREDICTIONS_DIR / f"{stem}.json"
+if out.exists():
+    sys.exit(f"STOP: {out} already exists. Predictions are never overwritten.")
+
+run = {"kind": "transcribe", "system": args.system, "partition": args.partition,
+       "adapter": args.adapter, "output": str(out)}
+start = time.time()
+try:
+    clips = corpus.diary_clips(args.partition)
+    if not clips:
+        raise RuntimeError(f"no clips with status ok in partition {args.partition}")
+    rec = Recognizer(args.system, args.adapter)
+    predictions = {}
+    for i in range(0, len(clips), args.batch_size):
+        batch = clips[i:i + args.batch_size]
+        texts = rec.transcribe([load(c["wav_path"]) for c in batch])
+        predictions.update({c["clip_id"]: t for c, t in zip(batch, texts)})
+        print(f"{min(i + args.batch_size, len(clips))}/{len(clips)}", end="\r")
+    meta = {**rec.info, "partition": args.partition, "clips": len(clips),
+            "seconds": round(time.time() - start, 1), "environment": records.snapshot()}
+    records.write_once(out, {"meta": meta, "predictions": predictions})
+    records.log_run({**run, "status": "ok", "clips": len(clips), "seconds": meta["seconds"],
+                     "revision": rec.info["revision"], "protocol_hash": rec.info["protocol_hash"]})
+    print(f"\nWrote {len(predictions)} predictions to {out}")
+except BaseException as e:
+    records.log_run({**run, "status": "failed", "error": f"{type(e).__name__}: {e}",
+                     "seconds": round(time.time() - start, 1)})
+    raise
