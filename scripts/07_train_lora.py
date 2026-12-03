@@ -25,8 +25,11 @@ if out_dir.exists() or summary_file.exists():
 
 run = {"kind": "lora", "name": config["name"], "config": config}
 try:
-    train_clips, val_clips = corpus.diary_clips("train"), corpus.diary_clips("val")
-    print(f"{config['name']}: {len(train_clips)} training clips, {len(val_clips)} validation clips")
+    train_clips = corpus.diary_clips("train", sources=("natural", *config["extra_sources"]))
+    val_clips = corpus.diary_clips("val")
+    by_source = {s: sum(c["source"] == s for c in train_clips) for s in ("natural", *config["extra_sources"])}
+    print(f"{config['name']}: training clips by source {by_source}, {len(val_clips)} validation clips")
+    run["training_clips_by_source"] = by_source
     result = lora.train(config, train_clips, val_clips, out_dir)
     summary = {**run, **result, "environment": records.snapshot()}
     records.write_once(summary_file, summary)

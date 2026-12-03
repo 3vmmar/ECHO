@@ -1,0 +1,14 @@
+{
+  "base_model": "openai/whisper-medium",
+  "rank": 16,
+  "alpha": 32,
+  "target_modules": [
+    "q_proj",
+    "v_proj"
+  ],
+  "learning_rate": 0.0005,
+  "batch_size": 2,
+  "grad_accum": 4,
+  "eval_batch_size": 4,
+  "quantization": "4bit"
+}

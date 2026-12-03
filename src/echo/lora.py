@@ -1,4 +1,4 @@
-"""LoRA adaptation of Whisper on the diary training speakers only.
+"""LoRA and QLoRA adaptation of Whisper on the diary training speakers.
 
 Interface
 - load_config(path): a LoRA configuration from configs/lora/, with defaults
@@ -9,8 +9,16 @@ Interface
   model, the training curve and peak GPU memory.
 
 The config (base model, rank, target modules, learning rate, maximum steps,
-seed) is a JSON file in configs/lora/. Early stopping and model selection use
-validation speakers only; the test partition is never passed in. Validation
+seed, quantization and extra data sources) is a JSON file in configs/lora/.
+
+- "quantization": null trains LoRA on full-precision base weights; "4bit"
+  trains QLoRA: the frozen base model is loaded in 4-bit NF4 with double
+  quantization and bf16 compute (Dettmers et al., 2023), and only the LoRA
+  weights are trained. Needs the bitsandbytes package.
+- "extra_sources": training-only data added to the natural-speech training
+  speakers, from echo.corpus.EXTRA_SOURCES ("read", "tts"). Empty by default.
+
+Early stopping and model selection use validation speakers only; the test partition is never passed in. Validation
 decoding uses the fixed protocol settings. Logging through echo.records is
 done by scripts/07_train_lora.py, including failed runs.
 """
@@ -45,13 +53,42 @@ DEFAULTS = {
     "patience": 3,
     "eval_batch_size": 8,
     "seed": 42,
+    "quantization": None,
+    "extra_sources": [],
 }
 
 
 def load_config(path):
     cfg = {**DEFAULTS, **json.loads(Path(path).read_text(encoding="utf-8"))}
     cfg["name"] = Path(path).stem
+    if cfg["quantization"] not in (None, "4bit"):
+        raise ValueError(f"unknown quantization {cfg['quantization']!r}")
+    unknown = set(cfg["extra_sources"]) - {"read", "tts"}
+    if unknown:
+        raise ValueError(f"unknown extra sources {sorted(unknown)}")
     return cfg
+
+
+def _load_base(config, device):
+    """The base model, full precision or 4-bit, ready for adapter training."""
+    name = config["base_model"]
+    if config["quantization"] == "4bit":
+        from peft import prepare_model_for_kbit_training
+        from transformers import BitsAndBytesConfig
+        if device != "cuda":
+            raise RuntimeError("QLoRA needs a CUDA GPU")
+        bnb = BitsAndBytesConfig(load_in_4bit=True, bnb_4bit_quant_type="nf4",
+                                 bnb_4bit_use_double_quant=True,
+                                 bnb_4bit_compute_dtype=torch.bfloat16)
+        model = WhisperForConditionalGeneration.from_pretrained(
+            name, quantization_config=bnb, device_map={"": 0}, torch_dtype=torch.bfloat16)
+        model.config.use_cache = False
+        return prepare_model_for_kbit_training(model, use_gradient_checkpointing=True)
+    model = WhisperForConditionalGeneration.from_pretrained(name).to(device)
+    model.config.use_cache = False
+    model.gradient_checkpointing_enable()
+    model.enable_input_require_grads()
+    return model
 
 
 def _encode(processor, clips, device):
@@ -104,10 +141,7 @@ def train(config, train_clips, val_clips, out_dir):
 
     processor = WhisperProcessor.from_pretrained(config["base_model"])
     processor.tokenizer.set_prefix_tokens(language="arabic", task="transcribe", predict_timestamps=False)
-    model = WhisperForConditionalGeneration.from_pretrained(config["base_model"]).to(device)
-    model.config.use_cache = False
-    model.gradient_checkpointing_enable()
-    model.enable_input_require_grads()
+    model = _load_base(config, device)
     model = get_peft_model(model, LoraConfig(
         r=config["rank"], lora_alpha=config["alpha"], lora_dropout=config["dropout"],
         target_modules=config["target_modules"], bias="none"))

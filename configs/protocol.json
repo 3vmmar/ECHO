@@ -12,10 +12,101 @@
   "sample_rate": 16000,
   "channels": 1,
   "systems": {
-    "A": {"model": "openai/whisper-small", "lora": false},
-    "B": {"model": "MAdel121/whisper-small-egyptian-arabic", "lora": false},
-    "C": {"model": "openai/whisper-small", "lora": true},
-    "A-M": {"model": "openai/whisper-medium", "lora": false},
-    "C-M": {"model": "openai/whisper-medium", "lora": true}
-  }
+    "A": {
+      "model": "openai/whisper-small",
+      "lora": false,
+      "quantization": null
+    },
+    "B": {
+      "model": "MAdel121/whisper-small-egyptian-arabic",
+      "lora": false,
+      "quantization": null
+    },
+    "C": {
+      "model": "openai/whisper-small",
+      "lora": true,
+      "quantization": null
+    },
+    "C-Q": {
+      "model": "openai/whisper-small",
+      "lora": true,
+      "quantization": "4bit"
+    },
+    "A-M": {
+      "model": "openai/whisper-medium",
+      "lora": false,
+      "quantization": null
+    },
+    "C-M": {
+      "model": "openai/whisper-medium",
+      "lora": true,
+      "quantization": null
+    },
+    "C-MQ": {
+      "model": "openai/whisper-medium",
+      "lora": true,
+      "quantization": "4bit"
+    }
+  },
+  "required_systems": [
+    "A",
+    "B",
+    "C"
+  ],
+  "comparisons": [
+    [
+      "A",
+      "C"
+    ],
+    [
+      "B",
+      "C"
+    ],
+    [
+      "A",
+      "B"
+    ],
+    [
+      "C",
+      "C-Q"
+    ],
+    [
+      "C-M",
+      "C-MQ"
+    ],
+    [
+      "A",
+      "A-M"
+    ],
+    [
+      "A-M",
+      "C-M"
+    ],
+    [
+      "A-M",
+      "C-MQ"
+    ],
+    [
+      "C",
+      "C-M"
+    ],
+    [
+      "B",
+      "C-M"
+    ]
+  ],
+  "success_pairs": [
+    [
+      "A",
+      "C"
+    ],
+    [
+      "A-M",
+      "C-M"
+    ],
+    [
+      "A-M",
+      "C-MQ"
+    ]
+  ]
 }

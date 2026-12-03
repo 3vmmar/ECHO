@@ -2,13 +2,16 @@
 
 Writes configs/frozen.json with the scorer version, hashes of the protocol,
 the speaker split, the scoring lists and the scorer source, the git commit and
-the selected LoRA run(s) with their checkpoint hashes. Refuses to run if the
+the selected LoRA or QLoRA run for each adapted system, with checkpoint
+hashes. Each selected run must use the base model and quantization that
+configs/protocol.json gives the system, and system C is required. Refuses to run if the
 file already exists or the working tree has uncommitted changes. Once it
 exists, echo.corpus unlocks the test partition and 09_final_evaluation.py
 checks every hash against it.
 
 Usage:
-    python scripts/08_freeze_protocol.py --small s_r16_attn [--medium m_r16_attn]
+    python scripts/08_freeze_protocol.py --select C=s_r16_attn
+        [--select C-Q=s_q16_attn --select C-M=m_r16_attn ...]
 """
 
 import argparse
@@ -18,11 +21,17 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 from echo import evaluation, paths, records  # noqa: E402
+from echo.asr import protocol  # noqa: E402
+from echo.lora import load_config  # noqa: E402
 
 ap = argparse.ArgumentParser()
-ap.add_argument("--small", required=True, help="selected LoRA run for system C")
-ap.add_argument("--medium", help="selected LoRA run for system C-M")
+ap.add_argument("--select", action="append", required=True, metavar="SYSTEM=RUN",
+                help="the run chosen on validation for an adapted system")
 args = ap.parse_args()
+systems = protocol()["systems"]
+choices = dict(item.split("=", 1) for item in args.select)
+if "C" not in choices:
+    sys.exit("STOP: system C needs a selected run (--select C=<run>).")
 
 frozen_file = paths.CONFIG_DIR / "frozen.json"
 if frozen_file.exists():
@@ -32,9 +41,14 @@ if commit is None or commit.endswith("-dirty"):
     sys.exit("STOP: commit all changes first, so the frozen state matches a git commit.")
 
 selected = {}
-for system, name in (("C", args.small), ("C-M", args.medium)):
-    if not name:
-        continue
+for system, name in choices.items():
+    spec = systems.get(system)
+    if spec is None or not spec["lora"]:
+        sys.exit(f"STOP: {system} is not an adapted system in configs/protocol.json")
+    config = load_config(paths.LORA_CONFIG_DIR / f"{name}.json")
+    if (config["base_model"], config["quantization"]) != (spec["model"], spec.get("quantization")):
+        sys.exit(f"STOP: run {name} ({config['base_model']}, {config['quantization']}) does not "
+                 f"match system {system} ({spec['model']}, {spec.get('quantization')})")
     summary = json.loads((paths.RUNS_DIR / f"{name}.json").read_text(encoding="utf-8"))
     adapter = paths.CHECKPOINTS_DIR / name / "best"
     if not adapter.exists():

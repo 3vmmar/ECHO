@@ -42,3 +42,27 @@ def test_long_speech_without_pauses_is_still_cut():
 def test_too_short_or_silent_gives_no_clips():
     assert split_at_pauses(bursts([2])) == []
     assert split_at_pauses(np.zeros(SAMPLE_RATE * 30, dtype=np.float32)) == []
+
+
+def test_split_into_lines_uses_long_pauses():
+    from echo.audio import split_into_lines
+    rate = 16000
+    rng = np.random.default_rng(0)
+
+    def speech(seconds):
+        return (0.3 * rng.standard_normal(int(seconds * rate))).astype(np.float32)
+
+    def gap(seconds):
+        return np.zeros(int(seconds * rate), dtype=np.float32)
+
+    # Three lines; each has a short pause inside it, lines are 2 s apart.
+    line = lambda: np.concatenate([speech(3), gap(0.4), speech(4)])  # noqa: E731
+    audio = np.concatenate([gap(1), line(), gap(2), line(), gap(2), line(), gap(1)])
+    bounds, used, unused = split_into_lines(audio, 3, rate)
+    assert len(bounds) == 3
+    assert used > 1.5 and unused < 0.6
+    for a, b in bounds:
+        assert 7.0 < (b - a) / rate < 8.2
+    import pytest
+    with pytest.raises(ValueError):
+        split_into_lines(audio, 10, rate)

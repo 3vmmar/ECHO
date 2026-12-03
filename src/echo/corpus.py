@@ -1,10 +1,12 @@
 """The diary and emotion corpora, read from the manifests in ECHO_DATA/manifests.
 
 Interface
-- diary_clips(partition): clips with status "ok", each a dict with
-  speaker_id, clip_id, wav_path (absolute), reference, mixed_language and
-  duration. The reference is the adjudicated transcript of the clip's
+- diary_clips(partition, sources=("natural",)): clips with status "ok", each
+  a dict with speaker_id, clip_id, wav_path (absolute), reference,
+  mixed_language, source and duration. Only the listed data sources are
+  returned. The reference is the adjudicated transcript of the clip's
   transcript_version when one exists, otherwise the first pass.
+- source(speaker_id): the data source a speaker ID belongs to.
 - emotion_clips(partition): clips with status "ok", each a dict with
   speaker_id, clip_id, sentence_id, intended_style, take and wav_path.
 - check(): a list of problems, empty when the corpus is consistent. Covers
@@ -13,8 +15,17 @@ Interface
   missing transcripts. Reads every partition for structure only and never
   returns reference text.
 
-Pilot speakers have IDs P01, P02, ... and the partition "pilot". They are
-never in configs/split.json and are used only to draft rules and check tools.
+Data sources, by the first letter of the speaker ID
+- S01 to S24, "natural": the natural-speech corpus in configs/split.json. The
+  only source in validation and test.
+- P01, P02, ..., "pilot": partition "pilot"; drafts rules and checks tools.
+- R01, R02, ..., "read": people reading a prepared script.
+- T01, T02, ..., "tts": synthetic speech, one ID per synthetic voice.
+Read and TTS data are training-only extensions beyond the proposal: partition
+"train", never in validation or test, and used only by LoRA configurations that
+list them in "extra_sources". A reader must not be one of the 24 corpus
+speakers, and no TTS voice may be cloned from a corpus speaker, or the speaker
+split would leak.
 
 Invariant: requesting the "test" partition raises TestPartitionLocked unless
 configs/frozen.json exists. This module is the single place that enforces
@@ -76,12 +87,24 @@ def _references():
     return refs
 
 
-def diary_clips(partition):
+SOURCES = {"S": "natural", "P": "pilot", "R": "read", "T": "tts"}
+EXTRA_SOURCES = ("read", "tts")
+
+
+def source(speaker_id):
+    return SOURCES.get(speaker_id[:1], "unknown")
+
+
+def diary_clips(partition, sources=("natural",)):
     _guard(partition)
+    if partition == "pilot":
+        sources = ("pilot",)
     refs = _references()
     clips = []
     for row in _read("diary_manifest.csv"):
         if row["partition"] != partition or row["status"] != "ok":
+            continue
+        if source(row["speaker_id"]) not in sources:
             continue
         clips.append({
             "speaker_id": row["speaker_id"],
@@ -89,6 +112,7 @@ def diary_clips(partition):
             "wav_path": str(paths.DATA_ROOT / row["wav_path"]),
             "reference": refs.get((row["clip_id"], row["transcript_version"])),
             "mixed_language": row["mixed_language"] == "1",
+            "source": source(row["speaker_id"]),
             "duration": float(row["duration"]),
         })
     return clips
@@ -132,6 +156,10 @@ def check():
             if r["speaker_id"].startswith("P"):
                 if r["partition"] != "pilot":
                     problems.append(f"{where}: pilot speaker {r['speaker_id']} must have partition pilot")
+            elif source(r["speaker_id"]) in EXTRA_SOURCES:
+                if r["partition"] != "train" or not is_diary:
+                    problems.append(f"{where}: {source(r['speaker_id'])} speaker {r['speaker_id']} "
+                                    f"must be diary training data only")
             elif r["speaker_id"] not in split_map:
                 problems.append(f"{where}: speaker {r['speaker_id']} is not in configs/split.json")
             elif split_map[r["speaker_id"]] != r["partition"]:

@@ -1,0 +1,13 @@
+{
+  "base_model": "openai/whisper-small",
+  "rank": 16,
+  "alpha": 32,
+  "target_modules": [
+    "q_proj",
+    "v_proj"
+  ],
+  "learning_rate": 0.0005,
+  "extra_sources": [
+    "read"
+  ]
+}
