@@ -22,7 +22,10 @@ All data lives in `C:\ECHO_DATA` (or the folder named by the `ECHO_DATA` environ
 
 - Speakers get pseudonymous IDs `S01` to `S24` in recruitment order. The partition for each ID is fixed in `configs/split.json` (14 train, 4 validation, 6 test).
 - The key linking people to IDs stays in `consent/`.
-- Pilot speakers are never given a test-partition ID.
+- Pilot speakers get IDs `P01`, `P02`, ... with the partition `pilot`. They are never given a corpus ID.
+- Read-speech speakers, who read a prepared script instead of speaking freely, get IDs `R01`, `R02`, ... with the partition `train`. They are not part of the 24-speaker natural-speech corpus, never appear in validation or test, and are used only by LoRA configurations whose `extra_sources` lists `"read"`. A reader must not be one of the 24 corpus speakers; the consent key in `consent/` records who each reader is.
+- Read speech is collected with the 20 scripts in `docs/reading_scripts/` (instructions there). Each reader of each script gets their own `R##` ID.
+- Text-to-speech audio gets IDs `T01`, `T02`, ... (one per synthetic voice) with the partition `train`, and is used only by configurations whose `extra_sources` lists `"tts"`. A voice must not be cloned from, or chosen to imitate, any corpus speaker. Record the TTS service, voice, model and the service's terms on using its output for model training in the consent key. The reference is the script text given to the TTS, checked against the audio.
 
 ## File names (proposed)
 

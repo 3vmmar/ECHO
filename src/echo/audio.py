@@ -83,3 +83,27 @@ def _quietest(audio, first, last, rate):
     window = audio[first:last]
     rms = librosa.feature.rms(y=window, frame_length=hop * 4, hop_length=hop)[0]
     return first + int(np.argmin(rms)) * hop
+
+
+def split_into_lines(audio, n, rate=SAMPLE_RATE):
+    """Cut a read script into its n lines at the n - 1 longest pauses.
+
+    Returns (bounds, shortest_cut_pause_s, longest_kept_pause_s). Raises if the
+    recording has fewer than n stretches of speech.
+    """
+    speech = librosa.effects.split(audio, top_db=SILENCE_TOP_DB,
+                                   frame_length=1024, hop_length=256)
+    if len(speech) < n:
+        raise ValueError(f"found {len(speech)} stretches of speech, fewer than {n} lines")
+    gaps = [(int(b_start - a_end), i) for i, ((_, a_end), (b_start, _))
+            in enumerate(zip(speech[:-1], speech[1:]))]
+    ranked = sorted(gaps, reverse=True)
+    cut_after = sorted(i for _, i in ranked[:n - 1])
+    used = ranked[n - 2][0] / rate if n > 1 else None
+    unused = ranked[n - 1][0] / rate if len(ranked) >= n else 0.0
+    pad = int(LEAD_IN_S * rate)
+    firsts = [0] + [i + 1 for i in cut_after]
+    lasts = cut_after + [len(speech) - 1]
+    bounds = [(max(0, int(speech[a][0]) - pad), min(len(audio), int(speech[b][1]) + pad))
+              for a, b in zip(firsts, lasts)]
+    return bounds, used, unused

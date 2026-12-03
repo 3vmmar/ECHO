@@ -17,12 +17,16 @@ Does diary-specific LoRA adaptation improve transcription of Egyptian Arabic spe
 | A | [`openai/whisper-small`](https://huggingface.co/openai/whisper-small) | None |
 | B | [`MAdel121/whisper-small-egyptian-arabic`](https://huggingface.co/MAdel121/whisper-small-egyptian-arabic) | None, evaluated as published |
 | C | `openai/whisper-small` + LoRA | Own diary training data only |
-| A-M | [`openai/whisper-medium`](https://huggingface.co/openai/whisper-medium) | None (added comparison) |
-| C-M | `openai/whisper-medium` + LoRA | Own diary training data only (added comparison) |
+| C-Q | `openai/whisper-small` + QLoRA (4-bit base) | Own diary training data only (added) |
+| A-M | [`openai/whisper-medium`](https://huggingface.co/openai/whisper-medium) | None (added) |
+| C-M | `openai/whisper-medium` + LoRA | Own diary training data only (added) |
+| C-MQ | `openai/whisper-medium` + QLoRA (4-bit base) | Own diary training data only (added) |
 
-A-M and C-M were added after the proposal to compare model sizes. They run under the same protocol and are reported alongside A, B and C, whose results are always reported in full.
+Systems marked "added" go beyond the proposal. They compare LoRA with QLoRA (the frozen base loaded in 4-bit NF4, Dettmers et al., 2023) and Small with Medium. They run under the same protocol and the same selection rules, and A, B and C are always reported in full, with the proposal's success criteria applied to A vs C. A QLoRA system is decoded on the same 4-bit base it was trained on. Larger models are left out to stay within an 8 GB laptop GPU.
 
-All three systems receive identical audio and identical decoding settings:
+Training-only extra data (read scripts, IDs `R##`, and text-to-speech, IDs `T##`) is used only by configurations that list it in `extra_sources`; it never enters validation or test. The declared comparisons and success pairs are in `configs/protocol.json`.
+
+Every system receives identical audio and identical decoding settings:
 
 | Setting | Value |
 |---|---|
@@ -76,14 +80,15 @@ Audio, consent records, checkpoints and predictions are never committed, and `.g
 | Step | Command |
 |---|---|
 | Cut a recording into clips with a blank transcription sheet | `python scripts/03_convert_audio.py <recording> <prefix>` |
-| Register the transcribed clips | `python scripts/03b_register_clips.py <clip folder> <S## or P##> --annotator <initials>` |
+| Cut a read-script recording, one clip per line, text pre-filled | `python scripts/03d_cut_read_script.py <recording> SC## <prefix>` (see [docs/reading_scripts](docs/reading_scripts/README.md)) |
+| Register the transcribed clips | `python scripts/03b_register_clips.py <clip folder> <S##, P## or R##> --annotator <initials>` |
 | Register acted-emotion recordings | `python scripts/03c_register_emotion.py <folder>` |
 | Check the corpus | `python scripts/04_check_corpus.py` |
 | Baselines on validation | `python scripts/05_transcribe.py --system A --partition val`, then `B`, `A-M` |
 | Score a prediction file | `python scripts/06_score.py C:/ECHO_DATA/predictions/A_val.json` |
 | Train each LoRA configuration | `python scripts/07_train_lora.py s_r16_attn` (one per file in `configs/lora/`) |
 | Transcribe validation with the best adapter | `python scripts/05_transcribe.py --system C --partition val --adapter C:/ECHO_DATA/checkpoints/<run>/best` |
-| Commit, then freeze | `python scripts/08_freeze_protocol.py --small <run> [--medium <run>]` |
+| Commit, then freeze | `python scripts/08_freeze_protocol.py --select C=<run> [--select C-Q=<run> --select C-M=<run> --select C-MQ=<run>]` |
 | Test predictions, once per system | `python scripts/05_transcribe.py --system A --partition test` (A, B, C, and A-M, C-M if used) |
 | Final evaluation | `python scripts/09_final_evaluation.py` |
 | Vocal-style classifier | `python scripts/10_train_emotion.py`, then `--test` once after freezing |
@@ -150,6 +155,8 @@ pip install -e .
 | `scripts/01_make_split.py` | Creates `configs/split.json` with seed 42. Stops if the file already exists | Ready, already run |
 | `scripts/02_gpu_profile.py` | Measures peak GPU memory and step time for Whisper Small with LoRA. Writes `logs/gpu_profile.json` | Ready, already run |
 | `scripts/03_convert_audio.py` | Converts a recording to 16 kHz mono WAV and cuts 5 to 20 second clips at pauses | Ready |
+| `scripts/03d_cut_read_script.py` | Cuts a reading of a script into one clip per line and pre-fills the transcription sheet | Ready |
+| `scripts/03e_make_reading_sheets.py` | Makes printable reading sheets with instructions from the 20 scripts | Ready |
 | `scripts/03b_register_clips.py` | Adds transcribed clips to the diary manifest and transcripts | Ready |
 | `scripts/03c_register_emotion.py` | Converts and registers acted-emotion recordings | Ready |
 | `scripts/04_check_corpus.py` | Checks the manifests against the speaker split | Ready |

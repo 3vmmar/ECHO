@@ -30,6 +30,16 @@ Write English words in Latin script as spoken, as the proposal requires. The sco
   | بروتين | protein |
   | فيلم | film |
   | سوشي | sushi |
+  | إنترنت | internet |
+  | تكنولوجيا | technology |
+  | كمبيوتر | computer |
+  | أتوبيس | bus |
+  | مترو | metro |
+  | تاكسي | taxi |
+  | ميكروباص | microbus |
+  | كاميرا | camera |
+  | فيديو | video |
+  | كافيه | café |
 
 ## Repetitions, fillers and hesitations
 

@@ -106,3 +106,24 @@ def test_check_never_returns_reference_text(data):
     write_csv(root / "manifests" / "diary_manifest.csv", MANIFEST,
               [clip("S01", "train", "S01_0001")])
     assert "تست" not in "\n".join(corpus.check())
+
+
+def test_extra_sources_are_training_only_and_opt_in(data):
+    root, _ = data
+    sf.write(root / "clips" / "R01_0001.wav", np.zeros(16000 * 8, dtype=np.float32), 16000)
+    rows = [clip("S02", "train", "S02_0001"), clip("S03", "val", "S03_0001"),
+            clip("S01", "test", "S01_0001"), clip("R01", "train", "R01_0001")]
+    write_csv(root / "manifests" / "diary_manifest.csv", MANIFEST, rows)
+    with open(root / "manifests" / "transcripts.csv", "a", newline="", encoding="utf-8") as f:
+        csv.DictWriter(f, fieldnames=TRANSCRIPTS).writerow(
+            {"clip_id": "R01_0001", "transcript_version": "v1", "pass": "first", "annotator": "script", "text": "نص"})
+    assert corpus.check() == []
+    assert [c["clip_id"] for c in corpus.diary_clips("train")] == ["S02_0001"]
+    both = corpus.diary_clips("train", sources=("natural", "read"))
+    assert [(c["clip_id"], c["source"]) for c in both] == [("S02_0001", "natural"), ("R01_0001", "read")]
+    rows[3] = clip("R01", "val", "R01_0001")
+    write_csv(root / "manifests" / "diary_manifest.csv", MANIFEST, rows)
+    assert any("diary training data only" in p for p in corpus.check())
+    rows[3] = clip("T01", "test", "T01_0001")
+    write_csv(root / "manifests" / "diary_manifest.csv", MANIFEST, rows)
+    assert any("tts speaker T01 must be diary training data only" in p for p in corpus.check())
