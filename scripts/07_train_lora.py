@@ -28,19 +28,14 @@ try:
     train_clips = corpus.diary_clips("train", sources=(*corpus.DEFAULT_SOURCES, *config["extra_sources"]))
     val_clips = corpus.diary_clips("val")
     by_source = {s: sum(c["source"] == s for c in train_clips) for s in (*corpus.DEFAULT_SOURCES, *config["extra_sources"])}
-    print(f"{config['name']}: training clips by source {by_source}, {len(val_clips)} validation clips")
     run["training_clips_by_source"] = by_source
     result = lora.train(config, train_clips, val_clips, out_dir)
     summary = {**run, **result, "environment": records.snapshot()}
     records.write_once(summary_file, summary)
-    records.log_run({**run, "status": "ok", "best_step": result["best_step"],
-                     "best_val_wer": result["best_val_wer"], "full_val_wer": result["full_val_wer"],
-                     "baseline_val_wer": result["baseline_val_wer"],
-                     "peak_gpu_gb": result["peak_gpu_gb"], "peak_eval_gpu_gb": result["peak_eval_gpu_gb"],
-                     "seconds": result["seconds"]})
-    print(f"Best step {result['best_step']}: early-stopping WER {result['best_val_wer']:.2%} "
-          f"(untrained {result['baseline_val_wer']:.2%}), full validation WER {result['full_val_wer']:.2%}. "
-          f"Saved to {out_dir / 'best'}")
+    records.log_run({**run, "status": "ok", **{k: result[k] for k in (
+        "best_step", "best_epoch", "steps_run", "epochs_run", "stopped_early", "best_val_wer", "full_val_wer",
+        "baseline_val_wer", "peak_gpu_gb", "peak_eval_gpu_gb", "seconds")}})
+    print(f"Run summary saved to {summary_file}")
 except BaseException as e:
     records.log_run({**run, "status": "failed", "error": f"{type(e).__name__}: {e}"})
     raise

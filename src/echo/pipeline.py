@@ -16,7 +16,11 @@ Interface
 - train(name): 07_train_lora.py unless the run has a summary. A run that left
   a checkpoint folder but no summary failed or was interrupted: it is logged
   in logs/runs/runs.jsonl and this raises, because runs are never silently
-  repeated under the same name.
+  repeated under the same name. Interrupting the notebook stops the training
+  process too and logs the run as interrupted.
+- steps_per_epoch(summary): optimizer steps per pass over the training data.
+- report(summary): a readable account of a finished run (settings, epochs,
+  stopping point, scores, cost and the validation curve).
 - val_wer(run): the run's strict WER on all validation clips ("full_val_wer").
 - selection(): per adapted system, the successful run with the lowest
   val_wer among runs whose base model and quantization match that system in
@@ -27,11 +31,12 @@ Interface
 """
 
 import json
+import math
 import os
 import subprocess
 import sys
 
-from echo import paths
+from echo import paths, records
 from echo.asr import protocol
 
 
@@ -45,8 +50,15 @@ def run_script(script, *args):
     env = {**os.environ, "PYTHONIOENCODING": "utf-8"}
     proc = subprocess.Popen(cmd, cwd=paths.REPO_ROOT, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                             text=True, encoding="utf-8", errors="replace", env=env, bufsize=1)
-    for line in proc.stdout:
-        print(line, end="", flush=True)
+    try:
+        for line in proc.stdout:
+            print(line, end="", flush=True)
+    except KeyboardInterrupt:
+        # Interrupting the notebook does not reach the child process on Windows:
+        # stop it, so it does not keep the GPU busy in the background.
+        proc.kill()
+        proc.wait()
+        raise
     if proc.wait() != 0:
         raise StepFailed(f"scripts/{script} failed with exit code {proc.returncode}; see the output above.")
 
@@ -77,16 +89,70 @@ def run_summary(name):
 def train(name):
     summary = run_summary(name)
     if summary is not None:
-        print(f"{name}: already trained (best step {summary['best_step']}, "
-              f"validation WER {val_wer(summary):.2%}); skipped.")
+        print(f"{name}: already trained; skipped. Its saved results:")
+        print(report(summary))
         return summary
     if (paths.CHECKPOINTS_DIR / name).exists():
         raise StepFailed(
             f"{name} has a checkpoint folder but no summary: an earlier run failed or was interrupted "
             f"(see logs/runs/runs.jsonl). To try again, delete {paths.CHECKPOINTS_DIR / name} "
             f"or copy configs/lora/{name}.json under a new name.")
-    run_script("07_train_lora.py", name)
+    try:
+        run_script("07_train_lora.py", name)
+    except KeyboardInterrupt:
+        records.log_run({"kind": "lora", "name": name, "status": "interrupted",
+                         "error": "stopped from the notebook before the run finished"})
+        print(f"\n{name} interrupted and logged in logs/runs/runs.jsonl.")
+        raise
     return run_summary(name)
+
+
+def _pct(x):
+    return "-" if x is None else f"{x:.2%}"
+
+
+def steps_per_epoch(s):
+    """Optimizer steps per pass over the training clips of a run summary."""
+    if s.get("steps_per_epoch"):
+        return s["steps_per_epoch"]
+    c = s["config"]
+    n = sum(s.get("training_clips_by_source", {}).values())
+    return math.ceil(n / c["batch_size"]) // c["grad_accum"] if n else None
+
+
+def report(s):
+    """A readable account of a finished run from its summary (older summaries lack some fields)."""
+    c = s["config"]
+    n_train = s.get("train_clips") or sum(s.get("training_clips_by_source", {}).values())
+    per_epoch = steps_per_epoch(s)
+    ep = (lambda step: f"{step / per_epoch:.2f}" if per_epoch and step is not None else "-")
+    lines = [
+        f"  model        {c['base_model']} | {'QLoRA 4-bit NF4' if c.get('quantization') else 'LoRA'} | "
+        f"rank {c['rank']}, alpha {c['alpha']}, dropout {c['dropout']}, on {', '.join(c['target_modules'])}",
+        f"  training     {n_train} clips {s.get('training_clips_by_source', '')} | batch {c['batch_size']} x "
+        f"{c['grad_accum']} = {c['batch_size'] * c['grad_accum']} | {per_epoch} steps per epoch | "
+        f"lr {c['learning_rate']:g}, warmup {c['warmup_steps']}, max {c['max_steps']} steps",
+    ]
+    if s.get("trainable_params"):
+        lines.append(f"  parameters   {s['trainable_params']:,} trainable of {s['total_params']:,} "
+                     f"({s['trainable_params'] / s['total_params']:.2%})")
+    stop = (f"early at step {s['steps_run']} (epoch {ep(s['steps_run'])})" if s.get("stopped_early")
+            else f"at step {s.get('steps_run')} (epoch {ep(s.get('steps_run'))})")
+    lines += [
+        f"  stopped      {stop}; best step {s['best_step']} (epoch {ep(s['best_step'])})",
+        f"  early stop   untrained {_pct(s['baseline_val_wer'])} -> best {_pct(s['best_val_wer'])} "
+        f"on {s.get('early_stop_clips')} clips",
+        f"  validation   strict WER {_pct(s.get('full_val_wer'))} on all {s.get('val_clips')} clips"
+        + (f" | CER {_pct(s['full_val']['cer'])} | looping outputs {s['full_val']['looping']}" if s.get("full_val") else ""),
+        f"  cost         {s.get('seconds', 0) / 60:.1f} min | peak GPU {s.get('peak_gpu_gb')} GB training, "
+        f"{s.get('peak_eval_gpu_gb')} GB decoding",
+        "  curve        step  epoch  train loss  early-stop WER",
+    ]
+    for r in s["curve"]:
+        loss = "-" if r.get("train_loss") is None else f"{r['train_loss']:.4f}"
+        mark = "  <- best" if r["step"] == s["best_step"] else ""
+        lines.append(f"               {r['step']:>4}  {ep(r['step']):>5}  {loss:>10}  {r['val_wer']:>13.2%}{mark}")
+    return "\n".join(lines)
 
 
 def val_wer(run):
