@@ -49,11 +49,16 @@ def _pkg(name):
         return None
 
 
+# What the frozen state protects. Notebooks (which save their outputs), logs,
+# results and docs change while the pipeline runs and are not part of it.
+CODE_PATHS = ("src", "scripts", "configs", "app", "tests", "pyproject.toml")
+
+
 def _git_commit():
     try:
         out = subprocess.run(["git", "-C", str(paths.REPO_ROOT), "rev-parse", "HEAD"],
                              capture_output=True, text=True, check=True).stdout.strip()
-        dirty = subprocess.run(["git", "-C", str(paths.REPO_ROOT), "status", "--porcelain"],
+        dirty = subprocess.run(["git", "-C", str(paths.REPO_ROOT), "status", "--porcelain", "--", *CODE_PATHS],
                                capture_output=True, text=True, check=True).stdout.strip()
         return out + ("-dirty" if dirty else "")
     except (OSError, subprocess.CalledProcessError):

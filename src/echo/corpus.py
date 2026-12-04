@@ -1,7 +1,7 @@
 """The diary and emotion corpora, read from the manifests in ECHO_DATA/manifests.
 
 Interface
-- diary_clips(partition, sources=("natural",)): clips with status "ok", each
+- diary_clips(partition, sources=DEFAULT_SOURCES): clips with status "ok", each
   a dict with speaker_id, clip_id, wav_path (absolute), reference,
   mixed_language, source and duration. Only the listed data sources are
   returned. The reference is the adjudicated transcript of the clip's
@@ -9,15 +9,22 @@ Interface
 - source(speaker_id): the data source a speaker ID belongs to.
 - emotion_clips(partition): clips with status "ok", each a dict with
   speaker_id, clip_id, sentence_id, intended_style, take and wav_path.
+- split(): {speaker_id: partition} from configs/split.json (natural-speech
+  speakers) and configs/split_public.json (MGB-3 programmes).
 - check(): a list of problems, empty when the corpus is consistent. Covers
-  speakers outside configs/split.json or in the wrong partition, clips outside
-  5 to 20 seconds, missing or non-16 kHz mono audio, duplicate clip ids and
+  speakers outside both split files or in the wrong partition, clips outside
+  5 to 20 seconds (1 to 30 for public data), missing or non-16 kHz mono audio, duplicate clip ids and
   missing transcripts. Reads every partition for structure only and never
   returns reference text.
 
 Data sources, by the first letter of the speaker ID
-- S01 to S24, "natural": the natural-speech corpus in configs/split.json. The
-  only source in validation and test.
+- S01 to S24, "natural": the natural-speech corpus in configs/split.json.
+- M12, M13, ..., "public": MGB-3 Egyptian broadcast speech, one ID per
+  programme (M + programme number) because MGB-3 has no speaker labels. Whole
+  programmes are split into train, validation and test by
+  configs/split_public.json. Clips may be 1 to 30 seconds.
+Natural and public data are the default sources in every partition; validation
+and test currently hold public programmes only (decision of 2026-12-03).
 - P01, P02, ..., "pilot": partition "pilot"; drafts rules and checks tools.
 - R01, R02, ..., "read": people reading a prepared script.
 - T01, T02, ..., "tts": synthetic speech, one ID per synthetic voice.
@@ -53,10 +60,18 @@ def _frozen_file():
     return paths.CONFIG_DIR / "frozen.json"
 
 
+SPLIT_FILES = ("split.json", "split_public.json")
+
+
 def split():
-    """{speaker_id: partition} from configs/split.json."""
-    data = json.loads((paths.CONFIG_DIR / "split.json").read_text(encoding="utf-8"))
-    return {s: p for p in PARTITIONS for s in data[p]}
+    """{speaker_id: partition} from configs/split.json and configs/split_public.json."""
+    out = {}
+    for name in SPLIT_FILES:
+        path = paths.CONFIG_DIR / name
+        if path.exists():
+            data = json.loads(path.read_text(encoding="utf-8"))
+            out.update({s: p for p in PARTITIONS for s in data[p]})
+    return out
 
 
 def _read(name):
@@ -87,15 +102,17 @@ def _references():
     return refs
 
 
-SOURCES = {"S": "natural", "P": "pilot", "R": "read", "T": "tts"}
+SOURCES = {"S": "natural", "P": "pilot", "R": "read", "T": "tts", "M": "public"}
+DEFAULT_SOURCES = ("natural", "public")
 EXTRA_SOURCES = ("read", "tts")
+PUBLIC_MIN_S, PUBLIC_MAX_S = 1.0, 30.0
 
 
 def source(speaker_id):
     return SOURCES.get(speaker_id[:1], "unknown")
 
 
-def diary_clips(partition, sources=("natural",)):
+def diary_clips(partition, sources=DEFAULT_SOURCES):
     _guard(partition)
     if partition == "pilot":
         sources = ("pilot",)
@@ -161,16 +178,18 @@ def check():
                     problems.append(f"{where}: {source(r['speaker_id'])} speaker {r['speaker_id']} "
                                     f"must be diary training data only")
             elif r["speaker_id"] not in split_map:
-                problems.append(f"{where}: speaker {r['speaker_id']} is not in configs/split.json")
+                problems.append(f"{where}: speaker {r['speaker_id']} is not in the split files")
             elif split_map[r["speaker_id"]] != r["partition"]:
-                problems.append(f"{where}: partition {r['partition']} but split.json says "
+                problems.append(f"{where}: partition {r['partition']} but the split says "
                                 f"{split_map[r['speaker_id']]}")
             if r["status"] != "ok":
                 if r["status"] != "excluded" or not r.get("exclusion_reason"):
                     problems.append(f"{where}: status must be ok, or excluded with a reason")
                 continue
-            if is_diary and not MIN_S <= float(r["duration"]) <= MAX_S:
-                problems.append(f"{where}: duration {r['duration']} s is outside 5 to 20 s")
+            low, high = ((PUBLIC_MIN_S, PUBLIC_MAX_S) if source(r["speaker_id"]) == "public"
+                         else (MIN_S, MAX_S))
+            if is_diary and not low <= float(r["duration"]) <= high:
+                problems.append(f"{where}: duration {r['duration']} s is outside {low:g} to {high:g} s")
             audio = _audio_problem(paths.DATA_ROOT / r["wav_path"])
             if audio:
                 problems.append(f"{where}: {audio}")

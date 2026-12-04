@@ -9,6 +9,6 @@
   "learning_rate": 0.0005,
   "batch_size": 2,
   "grad_accum": 4,
-  "eval_batch_size": 4,
+  "eval_batch_size": 2,
   "quantization": "4bit"
 }

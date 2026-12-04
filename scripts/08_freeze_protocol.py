@@ -55,7 +55,8 @@ for system, name in choices.items():
         sys.exit(f"STOP: no checkpoint at {adapter}")
     selected[system] = {"run": name, "adapter_dir": str(adapter),
                         "adapter_sha256": records.dir_hash(adapter),
-                        "best_step": summary["best_step"], "best_val_wer": summary["best_val_wer"]}
+                        "best_step": summary["best_step"], "best_val_wer": summary["best_val_wer"],
+                        "full_val_wer": summary.get("full_val_wer")}
 
 frozen = {**evaluation.current_hashes(), "git_commit": commit, "selected": selected}
 records.write_once(frozen_file, frozen)

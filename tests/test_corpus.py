@@ -94,9 +94,9 @@ def test_check_finds_problems(data):
         clip("S01", "test", "S01_0001", status="excluded"),  # no reason
     ])
     text = "\n".join(corpus.check())
-    for expected in ["S02_0002: partition val but split.json says train", "8000 Hz",
+    for expected in ["S02_0002: partition val but the split says train", "8000 Hz",
                      "no transcript", "outside 5 to 20", "S03_0001 appears 2 times",
-                     "S99 is not in configs/split.json", "missing audio",
+                     "S99 is not in the split files", "missing audio",
                      "excluded with a reason", "speaker S02 appears in"]:
         assert expected in text, expected
 
