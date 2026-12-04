@@ -10,7 +10,7 @@ Interface
   paired pooled WER difference base minus other (positive means other is
   better) and its 95% percentile interval. Each resample draws whole speakers
   with all their clips and pairs the systems within it.
-- success(results, base="A", adapted="C", min_improved=5): the three proposal
+- success(results, base="A", adapted="C", min_improved_fraction=5/6): the three proposal
   criteria for adapted versus base.
 - current_hashes(): scorer version and hashes of the protocol, split, scoring
   lists and scorer source, as frozen in configs/frozen.json.
@@ -18,6 +18,7 @@ Interface
 """
 
 import json
+import math
 
 import numpy as np
 
@@ -86,8 +87,11 @@ def bootstrap(results, base, other, resamples=2000, seed=42, relaxed=False):
             "ci_low": float(np.percentile(diffs, 2.5)), "ci_high": float(np.percentile(diffs, 97.5))}
 
 
-def success(results, base="A", adapted="C", min_improved=5):
+def success(results, base="A", adapted="C", min_improved_fraction=5 / 6):
+    """The proposal asked for improvement on 5 of 6 test speakers; with test
+    programmes as the unit the same share is required: ceil(5/6 of them)."""
     t = tables({base: results[base], adapted: results[adapted]})
+    min_improved = math.ceil(min_improved_fraction * len(t["speakers"][base]) - 1e-9)
     pa, pc = t["pooled"][base], t["pooled"][adapted]
     rel = (pa["wer"] - pc["wer"]) / pa["wer"]
     improved = [s for s in t["speakers"][base]
@@ -109,6 +113,7 @@ def current_hashes():
         "scorer_version": SCORER_VERSION,
         "protocol_sha256": records.file_hash(paths.CONFIG_DIR / "protocol.json"),
         "split_sha256": records.file_hash(paths.CONFIG_DIR / "split.json"),
+        "split_public_sha256": records.file_hash(paths.CONFIG_DIR / "split_public.json"),
         "hesitations_sha256": records.file_hash(paths.SCORING_CONFIG_DIR / "hesitations.txt"),
         "alt_spellings_sha256": records.file_hash(paths.SCORING_CONFIG_DIR / "alt_spellings.tsv"),
         "scorer_source_sha256": records.dir_hash(paths.REPO_ROOT / "src" / "echo" / "scoring"),

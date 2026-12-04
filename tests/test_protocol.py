@@ -38,6 +38,6 @@ def test_load_config_rejects_unknown_values(tmp_path):
     bad.write_text(json.dumps({"quantization": "8bit"}))
     with pytest.raises(ValueError):
         load_config(bad)
-    bad.write_text(json.dumps({"extra_sources": ["public"]}))
+    bad.write_text(json.dumps({"extra_sources": ["web"]}))
     with pytest.raises(ValueError):
         load_config(bad)

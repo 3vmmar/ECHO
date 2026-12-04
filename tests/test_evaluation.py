@@ -74,3 +74,11 @@ def test_success_fails_on_speakers_and_relaxed():
     assert c["relative_reduction"]["met"]
     assert not c["speakers_improved"]["met"]
     assert not c["relaxed_reduction"]["met"]
+
+
+def test_success_target_scales_to_twelve_programmes():
+    units = [f"M{i:02d}" for i in range(12)]
+    a = [row(u, 50, 100) for u in units]
+    c = [row(u, 40 if i < 10 else 60, 100) for i, u in enumerate(units)]
+    s = success({"A": a, "C": c})["criteria"]["speakers_improved"]
+    assert s["target"] == 10 and s["value"] == 10 and s["met"]

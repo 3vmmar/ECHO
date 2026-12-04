@@ -6,6 +6,11 @@ existing prediction file, and refuses the test partition until
 configs/frozen.json exists (enforced by echo.corpus). Every run is logged to
 logs/runs/runs.jsonl, including failures.
 
+Clips are decoded in batches of 8 (Whisper Small) or 2 (Whisper Medium, whose
+beam-search cache would not fit in 8 GB at 8). Every clip is padded to the
+same 30 s window, so clips in a batch do not affect each other; the batch size
+can only change floating-point rounding. It is stored in the prediction file.
+
 Usage:
     python scripts/05_transcribe.py --system A --partition val
     python scripts/05_transcribe.py --system C --partition val --adapter <dir> --name r16
@@ -27,7 +32,7 @@ ap.add_argument("--system", required=True)
 ap.add_argument("--partition", required=True, choices=corpus.ALL_PARTITIONS)
 ap.add_argument("--adapter")
 ap.add_argument("--name", default="")
-ap.add_argument("--batch-size", type=int, default=8)
+ap.add_argument("--batch-size", type=int, help="default: 8 for Small, 2 for Medium")
 args = ap.parse_args()
 
 stem = f"{args.system}_{args.partition}" + (f"_{args.name}" if args.name else "")
@@ -43,13 +48,14 @@ try:
     if not clips:
         raise RuntimeError(f"no clips with status ok in partition {args.partition}")
     rec = Recognizer(args.system, args.adapter)
+    batch_size = args.batch_size or (2 if "medium" in rec.info["model"] else 8)
     predictions = {}
-    for i in range(0, len(clips), args.batch_size):
-        batch = clips[i:i + args.batch_size]
+    for i in range(0, len(clips), batch_size):
+        batch = clips[i:i + batch_size]
         texts = rec.transcribe([load(c["wav_path"]) for c in batch])
         predictions.update({c["clip_id"]: t for c, t in zip(batch, texts)})
-        print(f"{min(i + args.batch_size, len(clips))}/{len(clips)}", end="\r")
-    meta = {**rec.info, "partition": args.partition, "clips": len(clips),
+        print(f"{min(i + batch_size, len(clips))}/{len(clips)}", end="\r")
+    meta = {**rec.info, "partition": args.partition, "clips": len(clips), "batch_size": batch_size,
             "seconds": round(time.time() - start, 1), "environment": records.snapshot()}
     records.write_once(out, {"meta": meta, "predictions": predictions})
     records.log_run({**run, "status": "ok", "clips": len(clips), "seconds": meta["seconds"],

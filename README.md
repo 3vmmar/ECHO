@@ -6,25 +6,27 @@ ECHO is a DSAI 456 course project. A student records a short spoken diary entry 
 
 The main task is accurate Egyptian Arabic transcription. A secondary classifier shows the expressed vocal style (happy, sad, angry or neutral), and optional text sentiment is shown separately. Neither output is a diagnosis or a measure of how the user actually feels.
 
-> **Status: code complete, data collection in progress.** Every module, script, notebook and the local app are implemented and tested on synthetic data and one pilot recording. Results are produced as the corpus is collected. The repository contains no audio, transcripts, checkpoints or predictions.
+> **Status: ready to train.** Data is registered and the whole experiment runs from the notebooks (see [How to run](#how-to-run)). The repository contains no audio, transcripts, checkpoints or predictions.
 
 ## Research question
 
-Does diary-specific LoRA adaptation improve transcription of Egyptian Arabic speakers the model has never heard, and how does it compare with an existing Egyptian Arabic recognizer? The study is a controlled domain-adaptation comparison, not a new architecture.
+Does LoRA or QLoRA adaptation of Whisper improve transcription of Egyptian Arabic speech from sources the model has never heard, and how does it compare with an existing Egyptian Arabic recognizer? The study is a controlled domain-adaptation comparison, not a new architecture.
+
+The proposal planned a 24-speaker natural-speech diary corpus for training, validation and test. Not enough natural speech could be collected, so on 2026-12-03 the team moved validation and test to held-out programmes of the public MGB-3 Egyptian broadcast corpus, split by whole programme. The project's own recordings stay in training. The test therefore measures Egyptian Arabic broadcast speech, not diary speech; see `docs/decisions.md`.
 
 | System | Model | Training |
 |---|---|---|
 | A | [`openai/whisper-small`](https://huggingface.co/openai/whisper-small) | None |
-| B | [`MAdel121/whisper-small-egyptian-arabic`](https://huggingface.co/MAdel121/whisper-small-egyptian-arabic) | None, evaluated as published |
-| C | `openai/whisper-small` + LoRA | Own diary training data only |
-| C-Q | `openai/whisper-small` + QLoRA (4-bit base) | Own diary training data only (added) |
+| B | [`MAdel121/whisper-small-egyptian-arabic`](https://huggingface.co/MAdel121/whisper-small-egyptian-arabic) | None, evaluated as published (full fine-tune on public Egyptian data) |
+| C | `openai/whisper-small` + LoRA | Training partition |
+| C-Q | `openai/whisper-small` + QLoRA (4-bit base) | Training partition (added) |
 | A-M | [`openai/whisper-medium`](https://huggingface.co/openai/whisper-medium) | None (added) |
-| C-M | `openai/whisper-medium` + LoRA | Own diary training data only (added) |
-| C-MQ | `openai/whisper-medium` + QLoRA (4-bit base) | Own diary training data only (added) |
+| C-M | `openai/whisper-medium` + LoRA | Training partition (added) |
+| C-MQ | `openai/whisper-medium` + QLoRA (4-bit base) | Training partition (added) |
 
-Systems marked "added" go beyond the proposal. They compare LoRA with QLoRA (the frozen base loaded in 4-bit NF4, Dettmers et al., 2023) and Small with Medium. They run under the same protocol and the same selection rules, and A, B and C are always reported in full, with the proposal's success criteria applied to A vs C. A QLoRA system is decoded on the same 4-bit base it was trained on. Larger models are left out to stay within an 8 GB laptop GPU.
+Systems marked "added" go beyond the proposal. They compare LoRA with QLoRA (the frozen base loaded in 4-bit NF4, Dettmers et al., 2023) and Small with Medium, under the same protocol and selection rules. A QLoRA system is decoded on the same 4-bit base it was trained on. Larger models are left out to stay within an 8 GB laptop GPU.
 
-Training-only extra data (read scripts, IDs `R##`, and text-to-speech, IDs `T##`) is used only by configurations that list it in `extra_sources`; it never enters validation or test. The declared comparisons and success pairs are in `configs/protocol.json`.
+The training partition is the project's natural speech plus the MGB-3 training programmes. Read speech (IDs `R##`) is training-only and used only by configurations that list it in `extra_sources`. The declared comparisons and success pairs are in `configs/protocol.json`.
 
 Every system receives identical audio and identical decoding settings:
 
@@ -37,43 +39,65 @@ Every system receives identical audio and identical decoding settings:
 | Previous-text conditioning | Off |
 | Audio | 16 kHz, mono |
 
-The settings are defined in [`configs/protocol.json`](configs/protocol.json), currently marked `v0-draft`.
+The settings are defined in [`configs/protocol.json`](configs/protocol.json).
 
 ## Evaluation protocol
 
-- One versioned scoring function is applied identically to the references and to all three systems. It is frozen on development data before any test run.
+- One versioned scoring function is applied identically to the references and to every system. It is frozen before any test run.
 - The primary score is pooled strict WER. CER is reported as well. A relaxed WER (word-final Ta Marbuta/Ha folding and a reviewed list of alternative spellings) is a sensitivity check only.
-- The test speakers are used only for the final evaluation. Test audio, references and predictions are never used to choose a model, change normalization rules or change decoding.
-- LoRA settings (rank, adapted layers, learning rate, training length) are chosen using training and validation data only, then frozen before the test run. Every run is logged, including failures.
-- Uncertainty is reported as paired WER differences with 95% percentile intervals from 2,000 bootstrap resamples of whole test speakers.
+- The test programmes are used only for the final evaluation. Test audio, references and predictions are never used to choose a model, change normalization rules or change decoding; `echo.corpus` refuses to read the test partition until `configs/frozen.json` exists.
+- LoRA and QLoRA settings (rank, adapted layers, learning rate, training length) are chosen on validation only, then frozen. Every run is logged, including failures.
+- Uncertainty is reported as paired WER differences with 95% percentile intervals from 2,000 bootstrap resamples of whole test programmes.
 
-**Success target.** At least a 10% relative reduction in pooled strict WER for C versus A, improvement on at least 5 of the 6 test speakers, and a positive reduction under relaxed scoring. This is a target, not a prediction, and all outcomes will be reported.
+**Success target.** At least a 10% relative reduction in pooled strict WER for C versus A, improvement on at least 5/6 of the test programmes (10 of 12; the proposal's 5 of 6 speakers, same share), and a positive reduction under relaxed scoring. This is a target, not a prediction, and all outcomes will be reported.
 
 ## Data
 
-The corpus is collected for this project and is not included in the repository.
+| Partition | Content | Units | Hours |
+|---|---|---|---|
+| Train | MGB-3 training programmes | 23 programmes | 3.76 |
+| Train | Project natural speech (S02) | 1 speaker | 0.17 |
+| Train, opt-in | Project read speech (R01, R02) | 2 readers | 0.25 |
+| Validation | MGB-3 programmes | 10 programmes | 1.63 |
+| Test | MGB-3 programmes, locked until the freeze | 12 programmes | 1.99 |
 
-- 24 consenting adult Egyptian Arabic speakers, about 10 usable minutes each, speaking naturally rather than reading. Recordings are cut into 5 to 20 second clips and exported as 16 kHz mono WAV.
-- Speakers are split 14 train, 4 validation and 6 test. A speaker never appears in more than one partition. The assignment is fixed in [`configs/split.json`](configs/split.json) (seed 42), and the script that creates it refuses to run again.
-- For the emotion model, the same speakers record 8 neutral sentences in 4 acted styles, twice (1,536 clips), using the same split. Labels describe intended acted expression.
-- Public Arabic datasets are not used in the main experiment.
+- **MGB-3** ([Hugging Face mirror](https://huggingface.co/datasets/MightyStudent/Egyptian-ASR-MGB-3), revision `278ac692`) is Egyptian broadcast speech from about 80 YouTube programmes in seven genres, transcribed by hand. It has no speaker labels, so whole programmes are the unit (IDs `M` + programme number, for example `M25` = cooking 25). `scripts/01b_make_public_split.py` splits each genre into contiguous blocks of programmes (seed 42), so every genre is in every partition and consecutive episodes of a show stay together. The split is fixed in [`configs/split_public.json`](configs/split_public.json). `scripts/03f_import_public.py` converts its transcripts to the project spelling guide and excludes 87 of 1,159 segments: 21 longer than Whisper's 30 s window and 66 whose transcript does not match the audio by speaking rate. Neither the mirror nor the MGB site (which refuses automated access) states a licence we could read; it is used for non-commercial academic research with citation.
+- **Project recordings** are consented, private, and live outside the repository. The natural-speech speaker split in [`configs/split.json`](configs/split.json) (seed 42) is unchanged; speakers recorded later can still be added and evaluated as a separate diary test.
+- **Emotion model.** The acted-emotion set (8 sentences, 4 styles, 2 takes per speaker) has not been recorded yet; notebook 05 stops with a clear message until `emotion_manifest.csv` exists.
 
-Data is private, consented and for academic use only. It lives outside the repository at `C:\ECHO_DATA`, which can be relocated with the `ECHO_DATA` environment variable.
+Data is private and for academic use only. It lives outside the repository at `C:\ECHO_DATA`, which can be relocated with the `ECHO_DATA` environment variable.
 
 ```
 C:\ECHO_DATA
 ├── consent/     consent records
 ├── raw/         original recordings
 ├── wav16k/      converted 16 kHz mono audio
-├── clips/       5 to 20 second clips
+├── clips/       clips (S##, R##, and one folder per MGB-3 programme M##)
+├── public/      downloaded public datasets and their import reports
 ├── emotion/     acted-emotion recordings
 ├── manifests/   clip manifests and transcripts
 ├── predictions/ model outputs, written once
-├── checkpoints/ LoRA adapters
+├── checkpoints/ LoRA and QLoRA adapters
 └── diary/       entries saved by the app
 ```
 
 Audio, consent records, checkpoints and predictions are never committed, and `.gitignore` blocks the common file types. File naming, manifest columns and consent handling are described in [`docs/data_protocol.md`](docs/data_protocol.md), and the spelling conventions in [`docs/transcription_guide.md`](docs/transcription_guide.md).
+
+## How to run
+
+Open the notebooks in order and use **Run all**. Each one calls the scripts below through `echo.pipeline`, streams their output, skips steps that are already done, and never overwrites a prediction, run, freeze or final evaluation. A stopped notebook resumes where it stopped.
+
+| Notebook | What it does | Time on an RTX 3070 8 GB |
+|---|---|---|
+| `00_corpus_overview` | Clips, hours and checks per partition and source | seconds |
+| `01_scoring_tools` | The scorer on worked examples | seconds |
+| `02_pilot` | A and B on the project's own training speech: runs, speed, first errors | minutes |
+| `03_lora_training` | Validation baselines A, B, A-M; all 10 LoRA and QLoRA runs; selection; freeze | many hours |
+| `04_final_evaluation` | Test predictions for every system, once; tables, bootstrap, success criteria, figures | about an hour |
+| `05_vocal_style_classifier` | Vocal-style classifier (needs the emotion recordings) | minutes |
+| `06_usability_study` | Study plan and results (needs participants) | minutes |
+
+Before the freeze step in notebook 03, commit the code (`src`, `scripts`, `configs`, `app`, `tests`): the freeze records the commit and refuses a modified code state. Notebook outputs, logs and results may change.
 
 ## Pipeline
 
@@ -94,7 +118,7 @@ Audio, consent records, checkpoints and predictions are never committed, and `.g
 | Vocal-style classifier | `python scripts/10_train_emotion.py`, then `--test` once after freezing |
 | Diary app | `python app/app.py --system C --adapter <frozen adapter_dir>` |
 
-Each notebook reads the outputs of these steps and adds tables and figures.
+The notebooks run these steps for you; the commands are listed for running a single step by hand.
 
 ## Repository layout
 
@@ -147,16 +171,20 @@ pip install -r requirements.txt
 pip install -e .
 ```
 
+The full sequence from recording to final numbers is in [`docs/run_order.md`](docs/run_order.md).
+
 `pip install -e .` makes `src/echo` importable from scripts, notebooks and tests. Run the tests with `python -m pytest`.
 
 | Script | Purpose | Status |
 |---|---|---|
 | `scripts/00_env_info.py` | Records Python, CUDA, GPU and package versions to `logs/env_info.json` | Ready |
 | `scripts/01_make_split.py` | Creates `configs/split.json` with seed 42. Stops if the file already exists | Ready, already run |
+| `scripts/01b_make_public_split.py` | Creates `configs/split_public.json`, the MGB-3 programme split. Stops if the file already exists | Ready, already run |
 | `scripts/02_gpu_profile.py` | Measures peak GPU memory and step time for Whisper Small with LoRA. Writes `logs/gpu_profile.json` | Ready, already run |
 | `scripts/03_convert_audio.py` | Converts a recording to 16 kHz mono WAV and cuts 5 to 20 second clips at pauses | Ready |
 | `scripts/03d_cut_read_script.py` | Cuts a reading of a script into one clip per line and pre-fills the transcription sheet | Ready |
 | `scripts/03e_make_reading_sheets.py` | Makes printable reading sheets with instructions from the 20 scripts | Ready |
+| `scripts/03f_import_public.py` | Imports MGB-3 by programme into train, validation and test, converted to the spelling guide, with quality exclusions | Ready, already run |
 | `scripts/03b_register_clips.py` | Adds transcribed clips to the diary manifest and transcripts | Ready |
 | `scripts/03c_register_emotion.py` | Converts and registers acted-emotion recordings | Ready |
 | `scripts/04_check_corpus.py` | Checks the manifests against the speaker split | Ready |
@@ -185,13 +213,19 @@ At batch size 1 with gradient checkpointing and bf16 autocast, Whisper Small wit
 - [x] Final evaluation with a paired bootstrap over whole test speakers (code)
 - [x] Vocal-style classifier: SVM on MFCC and prosody features (code)
 - [x] Local diary app with editing, playback, save, delete and study mode
-- [ ] Pilot: first recording transcribed; confirm B runs and draft scoring rules on pilot data only
-- [ ] Collect and transcribe the 24-speaker corpus and the emotion corpus
-- [ ] Train, select and freeze; then the final evaluation and usability study
+- [x] Pilot: first recording transcribed; B runs; spelling and hesitation rules drafted on development data
+- [x] Public data: MGB-3 imported, cleaned and split by programme into train, validation and test
+- [x] Notebooks run the full pipeline (baselines, training, selection, freeze, final test)
+- [ ] Train, select and freeze (notebook 03)
+- [ ] Final evaluation (notebook 04)
+- [ ] Emotion recordings and the usability study
 
 ## Limitations
 
-- Six test speakers give unstable intervals and no population-level conclusions. A 5-of-6 improvement pattern is a consistency target, not a significance claim.
+- The test set is Egyptian broadcast speech (12 MGB-3 programmes), not diary speech, so it shows how well the systems transcribe unseen Egyptian Arabic programmes, not how well the diary app works for its users.
+- MGB-3 has no speaker labels. Programmes are split whole and consecutive episodes are kept together, but a presenter who appears in two non-adjacent programmes could be in training and test.
+- Twelve test programmes give wide intervals and no population-level conclusions. The 5/6 improvement pattern is a consistency target, not a significance claim.
+- Most training audio is broadcast speech; the project's own recordings are a small share of it.
 - Adaptation can teach a model the project's spelling conventions as well as improve acoustic recognition. The relaxed-WER check exists to expose gains that depend on convention.
 - The vocal-style classifier is trained on acted expression and is not validated on natural diary speech.
 - The optional text sentiment output is an unevaluated demonstration feature.

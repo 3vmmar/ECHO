@@ -1,12 +1,17 @@
-"""LoRA and QLoRA adaptation of Whisper on the diary training speakers.
+"""LoRA and QLoRA adaptation of Whisper on the training partition.
 
 Interface
 - load_config(path): a LoRA configuration from configs/lora/, with defaults
   filled in.
-- train(config, train_clips, val_clips, out_dir): one training run. Saves the
-  adapter with the lowest validation strict WER to out_dir/best and returns
-  the best step, its validation WER, the validation WER of the untrained base
-  model, the training curve and peak GPU memory.
+- early_stop_subset(clips, fraction, seed): a fixed share of the validation
+  clips, the same share from every speaker or programme, chosen with the seed.
+- train(config, train_clips, val_clips, out_dir): one training run. Early
+  stopping evaluates on early_stop_subset(val_clips) every eval_every steps
+  and saves the adapter with the lowest strict WER there to out_dir/best. That
+  adapter is then scored once on all validation clips ("full_val_wer", the
+  number used to select between runs). Returns the best step, both WERs, the
+  untrained model's WER on the subset, the curve, and peak GPU memory for
+  training and for validation decoding separately.
 
 The config (base model, rank, target modules, learning rate, maximum steps,
 seed, quantization and extra data sources) is a JSON file in configs/lora/.
@@ -15,8 +20,9 @@ seed, quantization and extra data sources) is a JSON file in configs/lora/.
   trains QLoRA: the frozen base model is loaded in 4-bit NF4 with double
   quantization and bf16 compute (Dettmers et al., 2023), and only the LoRA
   weights are trained. Needs the bitsandbytes package.
-- "extra_sources": training-only data added to the natural-speech training
-  speakers, from echo.corpus.EXTRA_SOURCES ("read", "tts"). Empty by default.
+- "extra_sources": training-only data added to the default training sources
+  (natural speech and public programmes), from echo.corpus.EXTRA_SOURCES
+  ("read", "tts"). Empty by default.
 
 Early stopping and model selection use validation speakers only; the test partition is never passed in. Validation
 decoding uses the fixed protocol settings. Logging through echo.records is
@@ -33,7 +39,7 @@ import torch
 from peft import LoraConfig, get_peft_model
 from transformers import WhisperForConditionalGeneration, WhisperProcessor
 
-from echo import records
+from echo import corpus, records
 from echo.asr import generation_settings
 from echo.audio import load
 from echo.scoring import score
@@ -55,6 +61,7 @@ DEFAULTS = {
     "seed": 42,
     "quantization": None,
     "extra_sources": [],
+    "early_stop_fraction": 1 / 3,
 }
 
 
@@ -63,10 +70,22 @@ def load_config(path):
     cfg["name"] = Path(path).stem
     if cfg["quantization"] not in (None, "4bit"):
         raise ValueError(f"unknown quantization {cfg['quantization']!r}")
-    unknown = set(cfg["extra_sources"]) - {"read", "tts"}
+    unknown = set(cfg["extra_sources"]) - set(corpus.EXTRA_SOURCES)
     if unknown:
         raise ValueError(f"unknown extra sources {sorted(unknown)}")
     return cfg
+
+
+def early_stop_subset(clips, fraction, seed):
+    by_unit = {}
+    for c in clips:
+        by_unit.setdefault(c["speaker_id"], []).append(c)
+    rng = random.Random(seed)
+    subset = []
+    for unit in sorted(by_unit):
+        group = sorted(by_unit[unit], key=lambda c: c["clip_id"])
+        subset += rng.sample(group, max(1, math.ceil(fraction * len(group))))
+    return sorted(subset, key=lambda c: c["clip_id"])
 
 
 def _load_base(config, device):
@@ -150,7 +169,21 @@ def train(config, train_clips, val_clips, out_dir):
     sched = torch.optim.lr_scheduler.LambdaLR(
         opt, lambda s: _lr_factor(s, config["warmup_steps"], config["max_steps"]))
 
-    baseline = _val_wer(model, processor, val_clips, config["eval_batch_size"], device)
+    stop_clips = early_stop_subset(val_clips, config["early_stop_fraction"], config["seed"])
+    peaks = {"train": 0.0, "eval": 0.0}
+
+    def evaluate(clips):
+        # Training and decoding memory are recorded separately.
+        if device == "cuda":
+            peaks["train"] = max(peaks["train"], torch.cuda.max_memory_allocated())
+            torch.cuda.reset_peak_memory_stats()
+        wer = _val_wer(model, processor, clips, config["eval_batch_size"], device)
+        if device == "cuda":
+            peaks["eval"] = max(peaks["eval"], torch.cuda.max_memory_allocated())
+            torch.cuda.reset_peak_memory_stats()
+        return wer
+
+    baseline = evaluate(stop_clips)
     curve = [{"step": 0, "val_wer": baseline, "train_loss": None}]
     best_wer, best_step, bad, step, losses = math.inf, None, 0, 0, []
     rng = random.Random(config["seed"])
@@ -175,7 +208,7 @@ def train(config, train_clips, val_clips, out_dir):
             opt.zero_grad()
             step += 1
             if step % config["eval_every"] == 0 or step == config["max_steps"]:
-                wer = _val_wer(model, processor, val_clips, config["eval_batch_size"], device)
+                wer = evaluate(stop_clips)
                 curve.append({"step": step, "val_wer": wer,
                               "train_loss": sum(losses) / len(losses)})
                 losses = []
@@ -191,8 +224,20 @@ def train(config, train_clips, val_clips, out_dir):
             if step >= config["max_steps"]:
                 break
 
-    peak = torch.cuda.max_memory_allocated() / 1e9 if device == "cuda" else None
-    return {"best_step": best_step, "best_val_wer": best_wer, "baseline_val_wer": baseline,
+    train_seconds = round(time.time() - start_time, 1)
+    full_wer = None
+    if best_step is not None:
+        from peft import set_peft_model_state_dict
+        from safetensors.torch import load_file
+        set_peft_model_state_dict(model, load_file(str(out_dir / "best" / "adapter_model.safetensors")))
+        full_wer = evaluate(val_clips)
+        print(f"best adapter (step {best_step}) on all {len(val_clips)} validation clips: "
+              f"strict WER {full_wer:.2%}", flush=True)
+    if device == "cuda":
+        peaks["train"] = max(peaks["train"], torch.cuda.max_memory_allocated())
+    gb = (lambda b: round(b / 1e9, 2)) if device == "cuda" else (lambda b: None)
+    return {"best_step": best_step, "best_val_wer": best_wer, "full_val_wer": full_wer,
+            "baseline_val_wer": baseline, "early_stop_clips": len(stop_clips), "val_clips": len(val_clips),
             "curve": curve, "steps_run": step, "stopped_early": stopped_early,
-            "peak_gpu_gb": round(peak, 2) if peak else None,
-            "seconds": round(time.time() - start_time, 1)}
+            "peak_gpu_gb": gb(peaks["train"]), "peak_eval_gpu_gb": gb(peaks["eval"]),
+            "train_seconds": train_seconds, "seconds": round(time.time() - start_time, 1)}
