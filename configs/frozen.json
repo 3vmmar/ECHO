@@ -1,0 +1,44 @@
+{
+ "scorer_version": "0.1-dev",
+ "protocol_sha256": "6e4c45def2853080",
+ "split_sha256": "2149a458d4bd6a31",
+ "split_public_sha256": "ab13598d6c9df986",
+ "hesitations_sha256": "fda8848832609c37",
+ "alt_spellings_sha256": "7f630e2cc88d1a88",
+ "scorer_source_sha256": "fb65ca12cc4816a8",
+ "git_commit": "09491c2a2d8113912e11252061915c71ab76e231",
+ "selected": {
+  "C": {
+   "run": "s_r16_all",
+   "adapter_dir": "C:\\ECHO_DATA\\checkpoints\\s_r16_all\\best",
+   "adapter_sha256": "2d02d8a43e290302",
+   "best_step": 400,
+   "best_val_wer": 0.40963855421686746,
+   "full_val_wer": 0.43456906411895313
+  },
+  "C-Q": {
+   "run": "s_q16_all",
+   "adapter_dir": "C:\\ECHO_DATA\\checkpoints\\s_q16_all\\best",
+   "adapter_sha256": "37413151736d44ba",
+   "best_step": 800,
+   "best_val_wer": 0.4255732607850758,
+   "full_val_wer": 0.4377985601830048
+  },
+  "C-M": {
+   "run": "m_r16_attn",
+   "adapter_dir": "C:\\ECHO_DATA\\checkpoints\\m_r16_attn\\best",
+   "adapter_sha256": "247ff6fbd71f1152",
+   "best_step": 500,
+   "best_val_wer": 0.36066848037310534,
+   "full_val_wer": 0.3633855883738142
+  },
+  "C-MQ": {
+   "run": "m_q16_attn",
+   "adapter_dir": "C:\\ECHO_DATA\\checkpoints\\m_q16_attn\\best",
+   "adapter_sha256": "9a2797c3046dad34",
+   "best_step": 300,
+   "best_val_wer": 0.3414302370773416,
+   "full_val_wer": 0.37031554867792504
+  }
+ }
+}

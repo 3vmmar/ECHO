@@ -1,0 +1,158 @@
+{
+  "addendum_version": "v1",
+  "added": "2026-12-05",
+  "reason": "Added after the freeze of configs/protocol.json. B2 replaces System B, whose published weights are identical to openai/whisper-small. Whisper Large-v3 Turbo is added as a larger model (A-T, C-T, C-TQ). Round 2 (C2, C-M2, C-MQ2) tries the settings that validation favoured in round 1 (LoRA on all linear layers, rank 32, read speech) on Small and Medium; it was designed after the round-1 test results were known and is reported as a follow-up. Decoding uses the frozen settings of configs/protocol.json. B2 is the candidate with the lowest validation strict WER; every adapted system uses the run with the lowest validation strict WER among the runs matching its model, quantization and (if pinned) revision, from both rounds. Everything is fixed in configs/frozen_addendum.json before any test prediction of these systems.",
+  "systems": {
+    "B2-cs": {
+      "model": "IbrahimAmin/code-switched-egyptian-arabic-whisper-small",
+      "revision": "9e5bb219bc873b87e03fa156a17000a42a0ea3f9",
+      "lora": false,
+      "quantization": null,
+      "role": "B2 candidate"
+    },
+    "B2-egy1": {
+      "model": "Mahmoud191/whisper-small-egy",
+      "revision": "a97709e9df19b7937836fa3f560ad9539084dbcc",
+      "lora": false,
+      "quantization": null,
+      "role": "B2 candidate"
+    },
+    "B2-egy4": {
+      "model": "xlpy/whisper-small-egyptian",
+      "revision": "01bf9c968148ee87ec376f8e3d7367ca4b8c5481",
+      "lora": false,
+      "quantization": null,
+      "role": "B2 candidate"
+    },
+    "A-T": {
+      "model": "openai/whisper-large-v3-turbo",
+      "revision": "41f01f3fe87f28c78e2fbf8b568835947dd65ed9",
+      "lora": false,
+      "quantization": null
+    },
+    "C-T": {
+      "model": "openai/whisper-large-v3-turbo",
+      "revision": "41f01f3fe87f28c78e2fbf8b568835947dd65ed9",
+      "lora": true,
+      "quantization": null
+    },
+    "C-TQ": {
+      "model": "openai/whisper-large-v3-turbo",
+      "revision": "41f01f3fe87f28c78e2fbf8b568835947dd65ed9",
+      "lora": true,
+      "quantization": "4bit"
+    },
+    "C2": {
+      "model": "openai/whisper-small",
+      "lora": true,
+      "quantization": null,
+      "role": "round 2"
+    },
+    "C-M2": {
+      "model": "openai/whisper-medium",
+      "lora": true,
+      "quantization": null,
+      "role": "round 2"
+    },
+    "C-MQ2": {
+      "model": "openai/whisper-medium",
+      "lora": true,
+      "quantization": "4bit",
+      "role": "round 2"
+    }
+  },
+  "b2_candidates": [
+    "B2-cs",
+    "B2-egy1",
+    "B2-egy4"
+  ],
+  "comparisons": [
+    [
+      "A",
+      "B2"
+    ],
+    [
+      "B2",
+      "C"
+    ],
+    [
+      "A",
+      "A-T"
+    ],
+    [
+      "A-T",
+      "C-T"
+    ],
+    [
+      "A-T",
+      "C-TQ"
+    ],
+    [
+      "C-T",
+      "C-TQ"
+    ],
+    [
+      "C-M",
+      "C-T"
+    ],
+    [
+      "B2",
+      "C-T"
+    ],
+    [
+      "C",
+      "C2"
+    ],
+    [
+      "C-M",
+      "C-M2"
+    ],
+    [
+      "C-MQ",
+      "C-MQ2"
+    ],
+    [
+      "A-M",
+      "C-M2"
+    ],
+    [
+      "C-M2",
+      "C-T"
+    ],
+    [
+      "B2",
+      "C2"
+    ]
+  ],
+  "success_pairs": [
+    [
+      "A",
+      "C2"
+    ],
+    [
+      "A-M",
+      "C-M2"
+    ],
+    [
+      "A-M",
+      "C-MQ2"
+    ],
+    [
+      "A-T",
+      "C-T"
+    ],
+    [
+      "A-T",
+      "C-TQ"
+    ]
+  ],
+  "search_space": [
+    "t_r16_all",
+    "t_q16_all",
+    "m_r16_all",
+    "m_q16_all",
+    "s_r32_all_read",
+    "t_r16_attn",
+    "t_q16_attn"
+  ]
+}

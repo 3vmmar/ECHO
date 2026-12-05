@@ -26,6 +26,11 @@ Interface
   val_wer among runs whose base model and quantization match that system in
   configs/protocol.json.
 - freeze(): 08_freeze_protocol.py with selection(), unless already frozen.
+- addendum_selection(), freeze_addendum(), addendum_test(): the same three
+  steps for the systems added after the freeze (B2 and Whisper Large-v3
+  Turbo, configs/protocol_addendum.json), with their own freeze in
+  configs/frozen_addendum.json and evaluation in
+  results/tables/addendum_evaluation.json.
 - final_test(): test predictions for every system that has what it needs
   (adapted systems need a frozen adapter), then 09_final_evaluation.py once.
 """
@@ -36,8 +41,9 @@ import os
 import subprocess
 import sys
 
+from echo import addendum as addendum_module
 from echo import paths, records
-from echo.asr import protocol
+from echo.asr import addendum, protocol
 
 
 class StepFailed(RuntimeError):
@@ -134,8 +140,13 @@ def report(s):
         f"lr {c['learning_rate']:g}, warmup {c['warmup_steps']}, max {c['max_steps']} steps",
     ]
     if s.get("trainable_params"):
-        lines.append(f"  parameters   {s['trainable_params']:,} trainable of {s['total_params']:,} "
-                     f"({s['trainable_params'] / s['total_params']:.2%})")
+        if c.get("quantization") and s.get("params_counted") != "unpacked":
+            # Runs before this fix counted each packed 4-bit tensor as half its weights.
+            lines.append(f"  parameters   {s['trainable_params']:,} trainable (total not comparable: "
+                         f"4-bit weights were counted packed)")
+        else:
+            lines.append(f"  parameters   {s['trainable_params']:,} trainable of {s['total_params']:,} "
+                         f"({s['trainable_params'] / s['total_params']:.2%})")
     stop = (f"early at step {s['steps_run']} (epoch {ep(s['steps_run'])})" if s.get("stopped_early")
             else f"at step {s.get('steps_run')} (epoch {ep(s.get('steps_run'))})")
     lines += [
@@ -159,15 +170,18 @@ def val_wer(run):
     return run.get("full_val_wer", run["best_val_wer"])
 
 
-def selection():
+def selection(systems=None):
+    """Per adapted system, the finished run with the lowest full validation WER whose base model,
+    quantization and (if pinned) revision match the system. Defaults to the frozen protocol's systems."""
     runs = [json.loads(f.read_text(encoding="utf-8")) for f in sorted(paths.RUNS_DIR.glob("*.json"))]
     runs = [r for r in runs if r.get("kind") == "lora" and r.get("best_step") is not None]
     picks = {}
-    for system, spec in protocol()["systems"].items():
+    for system, spec in (systems or protocol()["systems"]).items():
         if not spec["lora"]:
             continue
         cands = [r for r in runs if r["config"]["base_model"] == spec["model"]
-                 and r["config"].get("quantization") == spec.get("quantization")]
+                 and r["config"].get("quantization") == spec.get("quantization")
+                 and (spec.get("revision") is None or r["config"].get("revision") == spec["revision"])]
         if cands:
             picks[system] = min(cands, key=val_wer)
     return picks
@@ -209,4 +223,55 @@ def final_test():
         print(f"{out.name} exists; the final evaluation runs once. Skipped.")
     else:
         run_script("09_final_evaluation.py")
+    return json.loads(out.read_text(encoding="utf-8"))
+
+
+# ---- Systems added after the freeze (configs/protocol_addendum.json) ----
+
+def addendum_selection():
+    """B2 (lowest validation WER among the candidates with validation predictions) and the
+    selected run for each added adapted system."""
+    add = addendum()
+    picks = selection({s: v for s, v in add["systems"].items() if v["lora"]})
+    have = [s for s in add["b2_candidates"] if prediction_file(s, "val").exists()]
+    wers = {s: addendum_module.val_wer(s) for s in have}
+    return {"b2": addendum_module.b2_choice(wers) if wers else None, "b2_val_wer": wers, "runs": picks}
+
+
+def freeze_addendum():
+    if addendum_module.frozen() is not None:
+        print("Addendum already frozen; skipped.")
+        return addendum_module.frozen()
+    add = addendum()
+    sel = addendum_selection()
+    missing = [s for s in add["b2_candidates"] if s not in sel["b2_val_wer"]]
+    if missing:
+        raise StepFailed(f"B2 candidates without validation predictions: {missing}")
+    args = ["--b2", sel["b2"]]
+    for system, run in sel["runs"].items():
+        args += ["--select", f"{system}={run['name']}"]
+    run_script("08b_freeze_addendum.py", *args)
+    return addendum_module.frozen()
+
+
+def addendum_test():
+    fa = addendum_module.frozen()
+    if fa is None:
+        raise StepFailed("The addendum is not frozen yet: run the addendum freeze step first.")
+    transcribe(fa["b2"]["system"], "test")
+    for system, spec in addendum()["systems"].items():
+        if spec.get("role") == "B2 candidate":
+            continue
+        if spec["lora"]:
+            if system not in fa["selected"]:
+                print(f"{system}: no frozen adapter (not trained); left out.")
+                continue
+            transcribe(system, "test", adapter=fa["selected"][system]["adapter_dir"])
+        else:
+            transcribe(system, "test")
+    out = paths.TABLES_DIR / "addendum_evaluation.json"
+    if out.exists():
+        print(f"{out.name} exists; the addendum evaluation runs once. Skipped.")
+    else:
+        run_script("09b_addendum_evaluation.py")
     return json.loads(out.read_text(encoding="utf-8"))

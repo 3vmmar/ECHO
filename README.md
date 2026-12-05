@@ -6,7 +6,7 @@ ECHO is a DSAI 456 course project. A student records a short spoken diary entry 
 
 The main task is accurate Egyptian Arabic transcription. A secondary classifier shows the expressed vocal style (happy, sad, angry or neutral), and optional text sentiment is shown separately. Neither output is a diagnosis or a measure of how the user actually feels.
 
-> **Status: ready to train.** Data is registered and the whole experiment runs from the notebooks (see [How to run](#how-to-run)). The repository contains no audio, transcripts, checkpoints or predictions.
+> **Status: round 1 evaluated; addendum in progress.** The frozen round (A, B, C and the added Small and Medium systems) was trained, frozen and evaluated once on test. An addendum (notebook 07) adds B2, Whisper Large-v3 Turbo and a second training round, chosen on validation and frozen separately. The repository contains no audio, transcripts, checkpoints or predictions.
 
 ## Research question
 
@@ -23,8 +23,16 @@ The proposal planned a 24-speaker natural-speech diary corpus for training, vali
 | A-M | [`openai/whisper-medium`](https://huggingface.co/openai/whisper-medium) | None (added) |
 | C-M | `openai/whisper-medium` + LoRA | Training partition (added) |
 | C-MQ | `openai/whisper-medium` + QLoRA (4-bit base) | Training partition (added) |
+| B2 | Best of three published Egyptian Arabic Whisper Small fine-tunes, chosen on validation | None (addendum; replaces B) |
+| A-T | [`openai/whisper-large-v3-turbo`](https://huggingface.co/openai/whisper-large-v3-turbo) | None (addendum) |
+| C-T, C-TQ | Whisper Large-v3 Turbo + LoRA, + QLoRA | Training partition (addendum) |
+| C2, C-M2, C-MQ2 | Small and Medium, best run of both training rounds | Training partition (addendum, round 2) |
 
-Systems marked "added" go beyond the proposal. They compare LoRA with QLoRA (the frozen base loaded in 4-bit NF4, Dettmers et al., 2023) and Small with Medium, under the same protocol and selection rules. A QLoRA system is decoded on the same 4-bit base it was trained on. Larger models are left out to stay within an 8 GB laptop GPU.
+Systems marked "added" go beyond the proposal. They compare LoRA with QLoRA (the frozen base loaded in 4-bit NF4, Dettmers et al., 2023) and Small with Medium, under the same protocol and selection rules. A QLoRA system is decoded on the same 4-bit base it was trained on. Large-v3 itself is left out to stay within an 8 GB laptop GPU; Large-v3 Turbo (4 decoder layers) fits.
+
+**System B is not a fine-tune.** Found after the final evaluation: the published weights of `MAdel121/whisper-small-egyptian-arabic` are byte-identical to `openai/whisper-small`, so B scores exactly like A. B stays in the frozen results and is reported as such; B2 replaces it in the addendum.
+
+**Addendum.** Systems added after the freeze are declared in `configs/protocol_addendum.json`, never in the frozen `configs/protocol.json`. They use the frozen decoding, are chosen on validation only, are fixed in `configs/frozen_addendum.json` before any of their test predictions, and are scored once in `results/tables/addendum_evaluation.json`. Round 2 was designed after the round-1 test results were known, so the frozen round stays the pre-planned result and round 2 is reported as a follow-up.
 
 The training partition is the project's natural speech plus the MGB-3 training programmes. Read speech (IDs `R##`) is training-only and used only by configurations that list it in `extra_sources`. The declared comparisons and success pairs are in `configs/protocol.json`.
 
@@ -94,6 +102,7 @@ Open the notebooks in order and use **Run all**. Each one calls the scripts belo
 | `02_pilot` | A and B on the project's own training speech: runs, speed, first errors | minutes |
 | `03_lora_training` | Validation baselines A, B, A-M; all 10 LoRA and QLoRA runs; selection; freeze | many hours |
 | `04_final_evaluation` | Test predictions for every system, once; tables, bootstrap, success criteria, figures | about an hour |
+| `07_addendum_b2_turbo` | B2 candidates, Turbo baseline, 7 round-2 runs, selection, addendum freeze, one test run; figures for every system | many hours |
 | `05_vocal_style_classifier` | Vocal-style classifier (needs the emotion recordings) | minutes |
 | `06_usability_study` | Study plan and results (needs participants) | minutes |
 
@@ -115,6 +124,8 @@ Before the freeze step in notebook 03, commit the code (`src`, `scripts`, `confi
 | Commit, then freeze | `python scripts/08_freeze_protocol.py --select C=<run> [--select C-Q=<run> --select C-M=<run> --select C-MQ=<run>]` |
 | Test predictions, once per system | `python scripts/05_transcribe.py --system A --partition test` (A, B, C, and A-M, C-M if used) |
 | Final evaluation | `python scripts/09_final_evaluation.py` |
+| Addendum: commit, then freeze | `python scripts/08b_freeze_addendum.py --b2 <candidate> --select C-T=<run> ...` |
+| Addendum evaluation, once | `python scripts/09b_addendum_evaluation.py` |
 | Vocal-style classifier | `python scripts/10_train_emotion.py`, then `--test` once after freezing |
 | Diary app | `python app/app.py --system C --adapter <frozen adapter_dir>` |
 
@@ -197,7 +208,7 @@ The full sequence from recording to final numbers is in [`docs/run_order.md`](do
 
 ## Notebooks
 
-One notebook per phase in `notebooks/`, from `00_corpus_overview` to `06_usability_study`. Each calls the code in `src/echo` and reads the outputs of the scripts above. Run them from the `notebooks/` folder or the repository root. Notebook outputs can contain private transcripts, so clear all outputs before committing.
+One notebook per phase in `notebooks/`, from `00_corpus_overview` to `07_addendum_b2_turbo`. Each calls the code in `src/echo` and reads the outputs of the scripts above. Run them from the `notebooks/` folder or the repository root. Notebook outputs can contain private transcripts, so clear all outputs before committing.
 
 ## Compute
 
@@ -216,8 +227,9 @@ At batch size 1 with gradient checkpointing and bf16 autocast, Whisper Small wit
 - [x] Pilot: first recording transcribed; B runs; spelling and hesitation rules drafted on development data
 - [x] Public data: MGB-3 imported, cleaned and split by programme into train, validation and test
 - [x] Notebooks run the full pipeline (baselines, training, selection, freeze, final test)
-- [ ] Train, select and freeze (notebook 03)
-- [ ] Final evaluation (notebook 04)
+- [x] Train, select and freeze (notebook 03)
+- [x] Final evaluation (notebook 04)
+- [ ] Addendum: B2, Whisper Large-v3 Turbo and round 2 (notebook 07)
 - [ ] Emotion recordings and the usability study
 
 ## Limitations

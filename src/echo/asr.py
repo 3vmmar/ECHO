@@ -12,6 +12,12 @@ Interface
   list of transcripts for a list of arrays.
 - Recognizer.info: model, revision, adapter, dtype and decoding settings, to
   be stored with every prediction file.
+- addendum(): configs/protocol_addendum.json, systems added after the freeze
+  (B2 candidates and Whisper Large-v3 Turbo), or None. Their decoding settings
+  are the frozen ones from configs/protocol.json; protocol.json itself is
+  never changed after the freeze.
+- all_systems(): the frozen systems plus the addendum systems.
+- addendum_hash(): hash of configs/protocol_addendum.json.
 
 Decoding settings come only from configs/protocol.json (Arabic, transcribe,
 beam size 5, no sampling, no timestamps, no prompt, no previous-text
@@ -37,6 +43,25 @@ def protocol_hash():
     return records.file_hash(paths.CONFIG_DIR / "protocol.json")
 
 
+def addendum():
+    f = paths.CONFIG_DIR / "protocol_addendum.json"
+    return json.loads(f.read_text(encoding="utf-8")) if f.exists() else None
+
+
+def addendum_hash():
+    return records.file_hash(paths.CONFIG_DIR / "protocol_addendum.json")
+
+
+def all_systems():
+    systems = dict(protocol()["systems"])
+    extra = (addendum() or {}).get("systems", {})
+    clash = set(systems) & set(extra)
+    if clash:
+        raise ValueError(f"addendum systems {sorted(clash)} already exist in configs/protocol.json")
+    systems.update(extra)
+    return systems
+
+
 def generation_settings(p=None):
     p = p or protocol()
     return {"language": p["language"], "task": p["task"], "num_beams": p["num_beams"],
@@ -46,12 +71,14 @@ def generation_settings(p=None):
 class Recognizer:
     def __init__(self, system, adapter_dir=None):
         p = protocol()
-        spec = p["systems"][system]
+        spec = all_systems()[system]
+        in_addendum = system not in p["systems"]
+        revision = spec.get("revision")
         if spec["lora"] != (adapter_dir is not None):
             raise ValueError(f"system {system} {'needs' if spec['lora'] else 'takes no'} adapter_dir")
         self.device = "cuda" if torch.cuda.is_available() else "cpu"
         self.dtype = getattr(torch, p["dtype"]) if self.device == "cuda" else torch.float32
-        self.processor = WhisperProcessor.from_pretrained(spec["model"])
+        self.processor = WhisperProcessor.from_pretrained(spec["model"], revision=revision)
         quantized = spec.get("quantization") == "4bit"
         if quantized:
             if self.device != "cuda":
@@ -60,9 +87,11 @@ class Recognizer:
             bnb = BitsAndBytesConfig(load_in_4bit=True, bnb_4bit_quant_type="nf4",
                                      bnb_4bit_use_double_quant=True, bnb_4bit_compute_dtype=self.dtype)
             model = WhisperForConditionalGeneration.from_pretrained(
-                spec["model"], quantization_config=bnb, device_map={"": 0}, torch_dtype=self.dtype)
+                spec["model"], revision=revision, quantization_config=bnb, device_map={"": 0},
+                torch_dtype=self.dtype)
         else:
-            model = WhisperForConditionalGeneration.from_pretrained(spec["model"], torch_dtype=self.dtype)
+            model = WhisperForConditionalGeneration.from_pretrained(spec["model"], revision=revision,
+                                                                    torch_dtype=self.dtype)
         revision = model.config._commit_hash
         adapter = None
         if adapter_dir is not None:
@@ -78,6 +107,8 @@ class Recognizer:
                      "dtype": str(self.dtype).replace("torch.", ""),
                      "device": self.device, "generation": self.settings,
                      "protocol_version": p["protocol_version"], "protocol_hash": protocol_hash()}
+        if in_addendum:
+            self.info["addendum_hash"] = addendum_hash()
 
     @torch.no_grad()
     def transcribe(self, audio):

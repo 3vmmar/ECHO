@@ -1,0 +1,18 @@
+{
+  "base_model": "openai/whisper-large-v3-turbo",
+  "revision": "41f01f3fe87f28c78e2fbf8b568835947dd65ed9",
+  "rank": 16,
+  "alpha": 32,
+  "target_modules": [
+    "q_proj",
+    "k_proj",
+    "v_proj",
+    "out_proj",
+    "fc1",
+    "fc2"
+  ],
+  "learning_rate": 0.0005,
+  "batch_size": 2,
+  "grad_accum": 4,
+  "eval_batch_size": 2
+}
