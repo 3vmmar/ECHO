@@ -27,12 +27,20 @@ Rules that hold throughout:
 
 - [ ] Run all. Test predictions for every system, then `results/tables/final_evaluation.json`, tables and figures in `results/figures/`.
 
-## 4. Notebooks 05 and 06
+## 4. Notebook 07: addendum (B2 and Whisper Large-v3 Turbo)
+
+Systems added after the freeze (`configs/protocol_addendum.json`). The frozen results are not changed.
+
+- [ ] Run all up to the freeze: validation predictions for the B2 candidates and A-T, then the Turbo LoRA and QLoRA runs.
+- [ ] Commit the code; the addendum freeze (`08b_freeze_addendum.py`) needs a committed state. Then commit `configs/frozen_addendum.json`.
+- [ ] Run the test section once: `results/tables/addendum_evaluation.json`.
+
+## 5. Notebooks 05 and 06
 
 - [ ] `05_vocal_style_classifier`: needs the acted-emotion recordings (`scripts/03c_register_emotion.py`).
 - [ ] `06_usability_study`: needs participants and the app (`python app/app.py --system C --adapter <frozen adapter dir>`).
 
-## 5. Report and presentation
+## 6. Report and presentation
 
 Written after the results, from `results/tables/` and `results/figures/`.
 

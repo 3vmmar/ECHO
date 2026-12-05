@@ -1,0 +1,102 @@
+{
+ "kind": "lora",
+ "name": "s_r16_attn",
+ "config": {
+  "base_model": "openai/whisper-small",
+  "rank": 16,
+  "alpha": 32,
+  "dropout": 0.05,
+  "target_modules": [
+   "q_proj",
+   "v_proj"
+  ],
+  "learning_rate": 0.0005,
+  "warmup_steps": 50,
+  "batch_size": 4,
+  "grad_accum": 2,
+  "max_steps": 1000,
+  "eval_every": 100,
+  "patience": 3,
+  "eval_batch_size": 8,
+  "seed": 42,
+  "quantization": null,
+  "extra_sources": [],
+  "early_stop_fraction": 0.3333333333333333,
+  "name": "s_r16_attn"
+ },
+ "training_clips_by_source": {
+  "natural": 46,
+  "public": 544
+ },
+ "best_step": 400,
+ "best_val_wer": 0.4708511465215702,
+ "full_val_wer": 0.5193433358003094,
+ "baseline_val_wer": 0.6653711620676254,
+ "early_stop_clips": 84,
+ "val_clips": 239,
+ "curve": [
+  {
+   "step": 0,
+   "val_wer": 0.6653711620676254,
+   "train_loss": null
+  },
+  {
+   "step": 100,
+   "val_wer": 0.5594636610959969,
+   "train_loss": 0.8848168142139912
+  },
+  {
+   "step": 200,
+   "val_wer": 0.48542557326078506,
+   "train_loss": 0.6138087458908558
+  },
+  {
+   "step": 300,
+   "val_wer": 0.47162844928099495,
+   "train_loss": 0.4601645728945732
+  },
+  {
+   "step": 400,
+   "val_wer": 0.4708511465215702,
+   "train_loss": 0.337956832125783
+  },
+  {
+   "step": 500,
+   "val_wer": 0.4786241741158181,
+   "train_loss": 0.25630079828202723
+  },
+  {
+   "step": 600,
+   "val_wer": 0.4869801787796347,
+   "train_loss": 0.19877191983163356
+  },
+  {
+   "step": 700,
+   "val_wer": 0.504858142246405,
+   "train_loss": 0.156450528614223
+  }
+ ],
+ "steps_run": 700,
+ "stopped_early": true,
+ "peak_gpu_gb": 2.01,
+ "peak_eval_gpu_gb": 4.24,
+ "train_seconds": 2132.0,
+ "seconds": 2624.6,
+ "environment": {
+  "python": "3.13.0",
+  "platform": "Windows-11-10.0.26300-SP0",
+  "cuda": "12.4",
+  "gpu": "NVIDIA GeForce RTX 3070 Laptop GPU",
+  "packages": {
+   "torch": "2.6.0+cu124",
+   "transformers": "5.8.0",
+   "peft": "0.21.2",
+   "accelerate": "1.15.0",
+   "huggingface_hub": "1.33.0",
+   "librosa": "1.0.0",
+   "numpy": "2.2.3",
+   "soundfile": "0.12.1"
+  },
+  "git_commit": "5f18a31fa537a3037e4d5aace91e02564876a38c"
+ }
+}

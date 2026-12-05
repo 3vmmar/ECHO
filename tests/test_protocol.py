@@ -5,7 +5,7 @@ import json
 import pytest
 
 from echo import paths
-from echo.asr import protocol
+from echo.asr import addendum, all_systems, protocol
 from echo.lora import load_config
 
 
@@ -25,7 +25,7 @@ def test_comparisons_name_known_systems():
 
 
 def test_every_config_fits_an_adapted_system():
-    adapted = {(s["model"], s.get("quantization")) for s in protocol()["systems"].values() if s["lora"]}
+    adapted = {(s["model"], s.get("quantization")) for s in all_systems().values() if s["lora"]}
     configs = sorted(paths.LORA_CONFIG_DIR.glob("*.json"))
     assert configs
     for f in configs:
@@ -41,3 +41,10 @@ def test_load_config_rejects_unknown_values(tmp_path):
     bad.write_text(json.dumps({"extra_sources": ["web"]}))
     with pytest.raises(ValueError):
         load_config(bad)
+
+
+def test_addendum_comparisons_name_known_systems():
+    add = addendum()
+    known = set(all_systems()) | {"B2"}
+    for a, b in add["comparisons"] + add["success_pairs"]:
+        assert a in known and b in known, (a, b)

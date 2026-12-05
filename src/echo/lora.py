@@ -13,7 +13,7 @@ Interface
   untrained model's WER on the subset, the curve, and peak GPU memory for
   training and for validation decoding separately.
 
-The config (base model, rank, target modules, learning rate, maximum steps,
+The config (base model and optional pinned revision, rank, target modules, learning rate, maximum steps,
 seed, quantization and extra data sources) is a JSON file in configs/lora/.
 
 - "quantization": null trains LoRA on full-precision base weights; "4bit"
@@ -46,6 +46,7 @@ from echo.scoring import score
 
 DEFAULTS = {
     "base_model": "openai/whisper-small",
+    "revision": None,
     "rank": 16,
     "alpha": 32,
     "dropout": 0.05,
@@ -100,10 +101,14 @@ def _load_base(config, device):
                                  bnb_4bit_use_double_quant=True,
                                  bnb_4bit_compute_dtype=torch.bfloat16)
         model = WhisperForConditionalGeneration.from_pretrained(
-            name, quantization_config=bnb, device_map={"": 0}, torch_dtype=torch.bfloat16)
+            name, revision=config["revision"], quantization_config=bnb, device_map={"": 0},
+            torch_dtype=torch.bfloat16)
         model.config.use_cache = False
         return prepare_model_for_kbit_training(model, use_gradient_checkpointing=True)
-    model = WhisperForConditionalGeneration.from_pretrained(name).to(device)
+    # Full precision explicitly: transformers loads a checkpoint in its stored dtype, and Turbo is stored
+    # in float16 while Small and Medium are float32.
+    model = WhisperForConditionalGeneration.from_pretrained(name, revision=config["revision"],
+                                                            torch_dtype=torch.float32).to(device)
     model.config.use_cache = False
     model.gradient_checkpointing_enable()
     model.enable_input_require_grads()
@@ -186,7 +191,7 @@ def train(config, train_clips, val_clips, out_dir):
         torch.cuda.reset_peak_memory_stats()
     start_time = time.time()
 
-    processor = WhisperProcessor.from_pretrained(config["base_model"])
+    processor = WhisperProcessor.from_pretrained(config["base_model"], revision=config["revision"])
     processor.tokenizer.set_prefix_tokens(language="arabic", task="transcribe", predict_timestamps=False)
     model = _load_base(config, device)
     model = get_peft_model(model, LoraConfig(
@@ -201,7 +206,8 @@ def train(config, train_clips, val_clips, out_dir):
     micro, accum = config["batch_size"], config["grad_accum"]
     per_epoch = steps_per_epoch(len(train_clips), micro, accum)
     n_trainable = sum(p.numel() for p in trainable)
-    n_total = sum(p.numel() for p in model.parameters())
+    # bitsandbytes packs two 4-bit weights per byte, so a packed tensor's numel() is half its weights.
+    n_total = sum(p.numel() * (2 if type(p).__name__ == "Params4bit" else 1) for p in model.parameters())
     train_hours = sum(float(c["duration"]) for c in train_clips) / 3600
     by_source = {}
     for c in train_clips:
@@ -370,7 +376,7 @@ def train(config, train_clips, val_clips, out_dir):
     return {"best_step": best_step, "best_epoch": best_epoch, "best_val_wer": best_wer, "full_val_wer": full_wer,
             "full_val": full, "baseline_val_wer": baseline, "early_stop_clips": len(stop_clips),
             "val_clips": len(val_clips), "train_clips": len(train_clips), "train_hours": round(train_hours, 3),
-            "trainable_params": n_trainable, "total_params": n_total,
+            "trainable_params": n_trainable, "total_params": n_total, "params_counted": "unpacked",
             "steps_per_epoch": per_epoch, "epochs_run": epochs_run,
             "curve": curve, "train_log": train_log, "steps_run": step, "stopped_early": stopped_early,
             "peak_gpu_gb": gb(peaks["train"]), "peak_eval_gpu_gb": gb(peaks["eval"]),

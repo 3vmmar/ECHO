@@ -1,0 +1,112 @@
+{
+ "kind": "lora",
+ "name": "s_q16_attn",
+ "config": {
+  "base_model": "openai/whisper-small",
+  "rank": 16,
+  "alpha": 32,
+  "dropout": 0.05,
+  "target_modules": [
+   "q_proj",
+   "v_proj"
+  ],
+  "learning_rate": 0.0005,
+  "warmup_steps": 50,
+  "batch_size": 4,
+  "grad_accum": 2,
+  "max_steps": 1000,
+  "eval_every": 100,
+  "patience": 3,
+  "eval_batch_size": 8,
+  "seed": 42,
+  "quantization": "4bit",
+  "extra_sources": [],
+  "early_stop_fraction": 0.3333333333333333,
+  "name": "s_q16_attn"
+ },
+ "training_clips_by_source": {
+  "natural": 46,
+  "public": 544
+ },
+ "best_step": 600,
+ "best_val_wer": 0.47473766031869413,
+ "full_val_wer": 0.4927672744398843,
+ "baseline_val_wer": 0.8326855810338126,
+ "early_stop_clips": 84,
+ "val_clips": 239,
+ "curve": [
+  {
+   "step": 0,
+   "val_wer": 0.8326855810338126,
+   "train_loss": null
+  },
+  {
+   "step": 100,
+   "val_wer": 0.623979790128255,
+   "train_loss": 0.9147476390004158
+  },
+  {
+   "step": 200,
+   "val_wer": 0.532258064516129,
+   "train_loss": 0.6331009039282799
+  },
+  {
+   "step": 300,
+   "val_wer": 0.5064127477652546,
+   "train_loss": 0.4755357300490141
+  },
+  {
+   "step": 400,
+   "val_wer": 0.4935872522347454,
+   "train_loss": 0.3504728058725595
+  },
+  {
+   "step": 500,
+   "val_wer": 0.5557714729887291,
+   "train_loss": 0.2665424258261919
+  },
+  {
+   "step": 600,
+   "val_wer": 0.47473766031869413,
+   "train_loss": 0.20822341222316026
+  },
+  {
+   "step": 700,
+   "val_wer": 0.5347842984842596,
+   "train_loss": 0.1638051363825798
+  },
+  {
+   "step": 800,
+   "val_wer": 0.49222697240575203,
+   "train_loss": 0.13484635408967732
+  },
+  {
+   "step": 900,
+   "val_wer": 0.49339292654488925,
+   "train_loss": 0.1139481433480978
+  }
+ ],
+ "steps_run": 900,
+ "stopped_early": true,
+ "peak_gpu_gb": 1.32,
+ "peak_eval_gpu_gb": 6.52,
+ "train_seconds": 3671.0,
+ "seconds": 5722.5,
+ "environment": {
+  "python": "3.13.0",
+  "platform": "Windows-11-10.0.26300-SP0",
+  "cuda": "12.4",
+  "gpu": "NVIDIA GeForce RTX 3070 Laptop GPU",
+  "packages": {
+   "torch": "2.6.0+cu124",
+   "transformers": "5.8.0",
+   "peft": "0.21.2",
+   "accelerate": "1.15.0",
+   "huggingface_hub": "1.33.0",
+   "librosa": "1.0.0",
+   "numpy": "2.2.3",
+   "soundfile": "0.12.1"
+  },
+  "git_commit": "5f18a31fa537a3037e4d5aace91e02564876a38c"
+ }
+}

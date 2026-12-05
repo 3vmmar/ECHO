@@ -1,0 +1,107 @@
+{
+ "kind": "lora",
+ "name": "m_r16_attn",
+ "config": {
+  "base_model": "openai/whisper-medium",
+  "rank": 16,
+  "alpha": 32,
+  "dropout": 0.05,
+  "target_modules": [
+   "q_proj",
+   "v_proj"
+  ],
+  "learning_rate": 0.0005,
+  "warmup_steps": 50,
+  "batch_size": 2,
+  "grad_accum": 4,
+  "max_steps": 1000,
+  "eval_every": 100,
+  "patience": 3,
+  "eval_batch_size": 2,
+  "seed": 42,
+  "quantization": null,
+  "extra_sources": [],
+  "early_stop_fraction": 0.3333333333333333,
+  "name": "m_r16_attn"
+ },
+ "training_clips_by_source": {
+  "natural": 46,
+  "public": 544
+ },
+ "best_step": 500,
+ "best_val_wer": 0.36066848037310534,
+ "full_val_wer": 0.3633855883738142,
+ "baseline_val_wer": 0.5392537893509523,
+ "early_stop_clips": 84,
+ "val_clips": 239,
+ "curve": [
+  {
+   "step": 0,
+   "val_wer": 0.5392537893509523,
+   "train_loss": null
+  },
+  {
+   "step": 100,
+   "val_wer": 0.37465993004275167,
+   "train_loss": 0.6304208479076624
+  },
+  {
+   "step": 200,
+   "val_wer": 0.38748542557326077,
+   "train_loss": 0.3932402488216758
+  },
+  {
+   "step": 300,
+   "val_wer": 0.3649436455499417,
+   "train_loss": 0.24843581760302186
+  },
+  {
+   "step": 400,
+   "val_wer": 0.36436066848037313,
+   "train_loss": 0.14588011814281343
+  },
+  {
+   "step": 500,
+   "val_wer": 0.36066848037310534,
+   "train_loss": 0.09019189263693989
+  },
+  {
+   "step": 600,
+   "val_wer": 0.3701904391760591,
+   "train_loss": 0.054422724973410365
+  },
+  {
+   "step": 700,
+   "val_wer": 0.3676642052079285,
+   "train_loss": 0.033854553708806634
+  },
+  {
+   "step": 800,
+   "val_wer": 0.3674698795180723,
+   "train_loss": 0.02284902585670352
+  }
+ ],
+ "steps_run": 800,
+ "stopped_early": true,
+ "peak_gpu_gb": 3.95,
+ "peak_eval_gpu_gb": 5.29,
+ "train_seconds": 6455.2,
+ "seconds": 7765.9,
+ "environment": {
+  "python": "3.13.0",
+  "platform": "Windows-11-10.0.26300-SP0",
+  "cuda": "12.4",
+  "gpu": "NVIDIA GeForce RTX 3070 Laptop GPU",
+  "packages": {
+   "torch": "2.6.0+cu124",
+   "transformers": "5.8.0",
+   "peft": "0.21.2",
+   "accelerate": "1.15.0",
+   "huggingface_hub": "1.33.0",
+   "librosa": "1.0.0",
+   "numpy": "2.2.3",
+   "soundfile": "0.12.1"
+  },
+  "git_commit": "5f18a31fa537a3037e4d5aace91e02564876a38c"
+ }
+}

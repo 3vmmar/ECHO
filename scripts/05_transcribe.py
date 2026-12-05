@@ -3,7 +3,10 @@
 Writes ECHO_DATA/predictions/<system>_<partition>[_<name>].json with the model
 revision, protocol hash and software versions. Refuses to overwrite an
 existing prediction file, and refuses the test partition until
-configs/frozen.json exists (enforced by echo.corpus). Every run is logged to
+configs/frozen.json exists (enforced by echo.corpus); systems added after the
+freeze (configs/protocol_addendum.json) also need configs/frozen_addendum.json,
+and of the B2 candidates only the selected one may run on test (enforced by
+echo.addendum). Every run is logged to
 logs/runs/runs.jsonl, including failures.
 
 Clips are decoded in batches of 8 (Whisper Small) or 2 (Whisper Medium, whose
@@ -23,6 +26,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 from echo import corpus, records  # noqa: E402
+from echo.addendum import test_block_reason  # noqa: E402
 from echo.asr import Recognizer  # noqa: E402
 from echo.audio import load  # noqa: E402
 from echo.paths import PREDICTIONS_DIR  # noqa: E402
@@ -34,6 +38,11 @@ ap.add_argument("--adapter")
 ap.add_argument("--name", default="")
 ap.add_argument("--batch-size", type=int, help="default: 8 for Small, 2 for Medium")
 args = ap.parse_args()
+
+if args.partition == "test":
+    blocked = test_block_reason(args.system)
+    if blocked:
+        sys.exit(f"STOP: {blocked}")
 
 stem = f"{args.system}_{args.partition}" + (f"_{args.name}" if args.name else "")
 out = PREDICTIONS_DIR / f"{stem}.json"
