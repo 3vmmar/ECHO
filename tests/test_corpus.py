@@ -66,6 +66,31 @@ def test_test_partition_locked_until_frozen(data):
         corpus.emotion_clips("test")
     (config / "frozen.json").write_text("{}")
     assert [c["clip_id"] for c in corpus.diary_clips("test")] == ["S01_0001"]
+    with pytest.raises(corpus.TestPartitionLocked):
+        corpus.emotion_clips("test")
+    with pytest.raises(corpus.TestPartitionLocked):
+        corpus.english_emotion_clips("test")
+    (config / "frozen_emotion.json").write_text("{}")
+    assert corpus.emotion_clips("test") == [] and corpus.english_emotion_clips("test") == []
+
+
+EMOTION = ["speaker_id", "partition", "clip_id", "sentence_id", "intended_style", "take", "duration",
+           "wav_path", "status", "exclusion_reason"]
+
+
+def test_egyptian_vocal_style_clips_must_be_test_speakers(data):
+    root = paths.DATA_ROOT
+    (root / "emotion").mkdir()
+    rows = []
+    for speaker, partition in (("S02", "test"), ("S05", "train")):
+        cid = f"{speaker}_E1_sad_1"
+        sf.write(root / "emotion" / f"{cid}.wav", np.zeros(16000 * 2, dtype=np.float32), 16000)
+        rows.append({"speaker_id": speaker, "partition": partition, "clip_id": cid, "sentence_id": 1,
+                     "intended_style": "sad", "take": 1, "duration": 2.0, "wav_path": f"emotion/{cid}.wav",
+                     "status": "ok", "exclusion_reason": ""})
+    write_csv(root / "manifests" / "emotion_manifest.csv", EMOTION, rows)
+    problems = [p for p in corpus.check() if "emotion_manifest" in p]
+    assert len(problems) == 1 and "S05_E1_sad_1" in problems[0]
 
 
 def test_unknown_partition_raises(data):
