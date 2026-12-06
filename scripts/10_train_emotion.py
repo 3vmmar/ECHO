@@ -18,7 +18,8 @@ Steps, each run once
     python scripts/10_train_emotion.py --freeze   writes configs/frozen_emotion.json (commit first)
     python scripts/10_train_emotion.py --test     scores the test speakers once; writes
                                                   results/tables/emotion_evaluation.json
-Features are cached in ECHO_DATA/emotion/ (features_mfcc.npz, features_whisper_small.npz).
+Features are cached in ECHO_DATA/emotion/ (features_mfcc_trimmed.npz, features_whisper_small_trimmed.npz);
+every clip is trimmed of leading and trailing silence first (emotion.trim).
 The Whisper encoder runs on the GPU when there is one (float32); MFCC and prosody features
 run on every CPU core.
 """
@@ -50,8 +51,9 @@ SELECTION = paths.RUNS_DIR / "emotion_selection.json"
 FROZEN = corpus.emotion_frozen_file()
 RESULTS = paths.TABLES_DIR / "emotion_evaluation.json"
 PREDICTIONS = paths.PREDICTIONS_DIR / "emotion_test.json"
-CACHE = {"mfcc": paths.EMOTION_DIR / "features_mfcc.npz",
-         "whisper": paths.EMOTION_DIR / "features_whisper_small.npz"}
+# "_trimmed": features of clips without leading and trailing silence (decision of 2026-12-06)
+CACHE = {"mfcc": paths.EMOTION_DIR / "features_mfcc_trimmed.npz",
+         "whisper": paths.EMOTION_DIR / "features_whisper_small_trimmed.npz"}
 _encoder = None
 
 

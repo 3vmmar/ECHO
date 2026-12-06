@@ -2,6 +2,9 @@
 
 Interface
 - STYLES: the four labels.
+- trim(audio): the clip without leading and trailing silence. Both feature kinds
+  trim first, so silence margins (none in CREMA-D, about 1 s in RAVDESS, the
+  cutter's 0.3 s lead-in for Egyptian clips) do not change the features.
 - features(audio): an MFCC and prosody feature vector (FEATURE_NAMES).
 - WhisperEncoder(): the frozen Whisper Small encoder as a feature extractor.
   embed(audios) gives, for each clip, the mean and standard deviation over time
@@ -30,6 +33,8 @@ from sklearn.metrics import confusion_matrix, f1_score, precision_recall_fscore_
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
 from sklearn.svm import SVC
+
+from echo.audio import SILENCE_TOP_DB
 
 STYLES = ["happy", "sad", "angry", "neutral"]
 N_MFCC = 13
@@ -60,7 +65,17 @@ FEATURE_NAMES = (
 )
 
 
+MIN_TRIMMED_S = 0.1   # keep the clip as it is if trimming would leave less than this
+
+
+def trim(audio):
+    """Drops leading and trailing silence, with the threshold the cutters use."""
+    trimmed = librosa.effects.trim(audio, top_db=SILENCE_TOP_DB, frame_length=1024, hop_length=256)[0]
+    return trimmed if len(trimmed) >= MIN_TRIMMED_S * SR else audio
+
+
 def features(audio):
+    audio = trim(audio)
     mfcc = librosa.feature.mfcc(y=audio, sr=SR, n_mfcc=N_MFCC)
     delta = librosa.feature.delta(mfcc)
     out = []
@@ -107,6 +122,7 @@ class WhisperEncoder:
 
     def embed(self, audios, batch_size=16):
         window = int(WINDOW_SECONDS * SR)
+        audios = [trim(a) for a in audios]
         pieces = [(i, a[s:s + window]) for i, a in enumerate(audios) for s in range(0, max(len(a), 1), window)]
         frames = [[[] for _ in WHISPER_LAYERS] for _ in audios]
         for b in range(0, len(pieces), batch_size):

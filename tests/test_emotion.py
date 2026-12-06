@@ -67,3 +67,20 @@ def test_resampling_keeps_each_speakers_share():
     idx = emotion._resample(groups, np.random.default_rng(1))
     picked = np.asarray(groups)[idx]
     assert (picked == "S01").sum() == 30 and (picked == "S02").sum() == 10
+
+
+def test_silence_margins_do_not_change_the_features():
+    clip = voice(180, 0.3, seconds=1.5)
+    rng = np.random.default_rng(3)
+    padded = np.concatenate([1e-4 * rng.standard_normal(16000).astype(np.float32), clip,
+                             1e-4 * rng.standard_normal(8000).astype(np.float32)])
+    a, b = emotion.features(clip), emotion.features(padded)
+    duration = emotion.FEATURE_NAMES.index("duration")
+    assert abs(a[duration] - b[duration]) < 0.1
+    means = [i for i, n in enumerate(emotion.FEATURE_NAMES) if n.startswith("mfcc") and n.endswith("_mean")]
+    assert np.allclose(a[means], b[means], rtol=0.15, atol=2.0)
+
+
+def test_trim_keeps_a_clip_that_is_all_quiet():
+    quiet = np.zeros(16000, dtype=np.float32)
+    assert len(emotion.trim(quiet)) == len(quiet)
