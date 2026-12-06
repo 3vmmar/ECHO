@@ -1,0 +1,588 @@
+{
+ "systems": {
+  "V-MFCC": "MFCC and prosody + SVM, English training speakers",
+  "V-W": "Whisper Small encoder (frozen) + SVM, English training speakers",
+  "V-MFCC+EG": "V-MFCC settings, English + the other Egyptian speaker, language-balanced weights",
+  "V-W+EG": "V-W settings, English + the other Egyptian speaker, language-balanced weights"
+ },
+ "seed": 42,
+ "deployed_in_app": "V-W",
+ "selected": {
+  "V-MFCC": {
+   "params": {
+    "kernel": "rbf",
+    "C": 10,
+    "gamma": 0.01
+   },
+   "features": {
+    "kind": "mfcc"
+   },
+   "val_macro_f1": 0.7088365222570966,
+   "grid": [
+    {
+     "params": {
+      "kernel": "rbf",
+      "C": 0.1,
+      "gamma": "scale"
+     },
+     "val_macro_f1": 0.6267554772151143
+    },
+    {
+     "params": {
+      "kernel": "rbf",
+      "C": 0.1,
+      "gamma": 0.01
+     },
+     "val_macro_f1": 0.642762394737461
+    },
+    {
+     "params": {
+      "kernel": "rbf",
+      "C": 0.1,
+      "gamma": 0.001
+     },
+     "val_macro_f1": 0.5989454181519313
+    },
+    {
+     "params": {
+      "kernel": "rbf",
+      "C": 1,
+      "gamma": "scale"
+     },
+     "val_macro_f1": 0.7053757708605989
+    },
+    {
+     "params": {
+      "kernel": "rbf",
+      "C": 1,
+      "gamma": 0.01
+     },
+     "val_macro_f1": 0.7006107987641238
+    },
+    {
+     "params": {
+      "kernel": "rbf",
+      "C": 1,
+      "gamma": 0.001
+     },
+     "val_macro_f1": 0.6608760199588395
+    },
+    {
+     "params": {
+      "kernel": "rbf",
+      "C": 10,
+      "gamma": "scale"
+     },
+     "val_macro_f1": 0.6994301649582102
+    },
+    {
+     "params": {
+      "kernel": "rbf",
+      "C": 10,
+      "gamma": 0.01
+     },
+     "val_macro_f1": 0.7088365222570966
+    },
+    {
+     "params": {
+      "kernel": "rbf",
+      "C": 10,
+      "gamma": 0.001
+     },
+     "val_macro_f1": 0.6901104512369596
+    },
+    {
+     "params": {
+      "kernel": "rbf",
+      "C": 100,
+      "gamma": "scale"
+     },
+     "val_macro_f1": 0.6661318027592306
+    },
+    {
+     "params": {
+      "kernel": "rbf",
+      "C": 100,
+      "gamma": 0.01
+     },
+     "val_macro_f1": 0.6706558612727844
+    },
+    {
+     "params": {
+      "kernel": "rbf",
+      "C": 100,
+      "gamma": 0.001
+     },
+     "val_macro_f1": 0.697217953165035
+    },
+    {
+     "params": {
+      "kernel": "linear",
+      "C": 0.01
+     },
+     "val_macro_f1": 0.6655555317150452
+    },
+    {
+     "params": {
+      "kernel": "linear",
+      "C": 0.1
+     },
+     "val_macro_f1": 0.6591449569768251
+    },
+    {
+     "params": {
+      "kernel": "linear",
+      "C": 1
+     },
+     "val_macro_f1": 0.6683594913858072
+    }
+   ],
+   "validation": {
+    "svm": {
+     "macro_f1": 0.7088365222570966,
+     "accuracy": 0.7100737100737101,
+     "per_class": {
+      "happy": {
+       "precision": 0.6401869158878505,
+       "recall": 0.6401869158878505,
+       "f1": 0.6401869158878505,
+       "support": 214
+      },
+      "sad": {
+       "precision": 0.7579908675799086,
+       "recall": 0.7757009345794392,
+       "f1": 0.766743648960739,
+       "support": 214
+      },
+      "angry": {
+       "precision": 0.8115183246073299,
+       "recall": 0.7242990654205608,
+       "f1": 0.7654320987654321,
+       "support": 214
+      },
+      "neutral": {
+       "precision": 0.631578947368421,
+       "recall": 0.6976744186046512,
+       "f1": 0.6629834254143646,
+       "support": 172
+      }
+     },
+     "confusion_matrix": [
+      [
+       137,
+       13,
+       33,
+       31
+      ],
+      [
+       13,
+       166,
+       3,
+       32
+      ],
+      [
+       45,
+       7,
+       155,
+       7
+      ],
+      [
+       19,
+       33,
+       0,
+       120
+      ]
+     ],
+     "labels": [
+      "happy",
+      "sad",
+      "angry",
+      "neutral"
+     ]
+    },
+    "dummy": {
+     "macro_f1": 0.25079980576988425,
+     "accuracy": 0.25552825552825553,
+     "per_class": {
+      "happy": {
+       "precision": 0.2803738317757009,
+       "recall": 0.2803738317757009,
+       "f1": 0.2803738317757009,
+       "support": 214
+      },
+      "sad": {
+       "precision": 0.2534562211981567,
+       "recall": 0.2570093457943925,
+       "f1": 0.2552204176334107,
+       "support": 214
+      },
+      "angry": {
+       "precision": 0.28699551569506726,
+       "recall": 0.29906542056074764,
+       "f1": 0.2929061784897025,
+       "support": 214
+      },
+      "neutral": {
+       "precision": 0.18125,
+       "recall": 0.1686046511627907,
+       "f1": 0.1746987951807229,
+       "support": 172
+      }
+     },
+     "confusion_matrix": [
+      [
+       60,
+       53,
+       58,
+       43
+      ],
+      [
+       47,
+       55,
+       63,
+       49
+      ],
+      [
+       54,
+       57,
+       64,
+       39
+      ],
+      [
+       53,
+       52,
+       38,
+       29
+      ]
+     ],
+     "labels": [
+      "happy",
+      "sad",
+      "angry",
+      "neutral"
+     ]
+    }
+   }
+  },
+  "V-W": {
+   "params": {
+    "kernel": "rbf",
+    "C": 10,
+    "gamma": "scale"
+   },
+   "features": {
+    "kind": "whisper",
+    "model": "openai/whisper-small",
+    "revision": "973afd24965f72e36ca33b3055d56a652f456b4d",
+    "window_seconds": 10.0,
+    "device": "cuda",
+    "layer": 9
+   },
+   "val_macro_f1": 0.8816428814159034,
+   "grid": [
+    {
+     "params": {
+      "kernel": "rbf",
+      "C": 0.1,
+      "gamma": "scale"
+     },
+     "val_macro_f1": 0.798560388256931
+    },
+    {
+     "params": {
+      "kernel": "rbf",
+      "C": 0.1,
+      "gamma": 0.01
+     },
+     "val_macro_f1": 0.10408560311284047
+    },
+    {
+     "params": {
+      "kernel": "rbf",
+      "C": 0.1,
+      "gamma": 0.001
+     },
+     "val_macro_f1": 0.7851496149310729
+    },
+    {
+     "params": {
+      "kernel": "rbf",
+      "C": 1,
+      "gamma": "scale"
+     },
+     "val_macro_f1": 0.8624248394214609
+    },
+    {
+     "params": {
+      "kernel": "rbf",
+      "C": 1,
+      "gamma": 0.01
+     },
+     "val_macro_f1": 0.11130268629875238
+    },
+    {
+     "params": {
+      "kernel": "rbf",
+      "C": 1,
+      "gamma": 0.001
+     },
+     "val_macro_f1": 0.8614859952659324
+    },
+    {
+     "params": {
+      "kernel": "rbf",
+      "C": 10,
+      "gamma": "scale"
+     },
+     "val_macro_f1": 0.8816428814159034
+    },
+    {
+     "params": {
+      "kernel": "rbf",
+      "C": 10,
+      "gamma": 0.01
+     },
+     "val_macro_f1": 0.3512093717078313
+    },
+    {
+     "params": {
+      "kernel": "rbf",
+      "C": 10,
+      "gamma": 0.001
+     },
+     "val_macro_f1": 0.8770492102764338
+    },
+    {
+     "params": {
+      "kernel": "rbf",
+      "C": 100,
+      "gamma": "scale"
+     },
+     "val_macro_f1": 0.8816428814159034
+    },
+    {
+     "params": {
+      "kernel": "rbf",
+      "C": 100,
+      "gamma": 0.01
+     },
+     "val_macro_f1": 0.3512093717078313
+    },
+    {
+     "params": {
+      "kernel": "rbf",
+      "C": 100,
+      "gamma": 0.001
+     },
+     "val_macro_f1": 0.8770492102764338
+    },
+    {
+     "params": {
+      "kernel": "linear",
+      "C": 0.01
+     },
+     "val_macro_f1": 0.8809282764127442
+    },
+    {
+     "params": {
+      "kernel": "linear",
+      "C": 0.1
+     },
+     "val_macro_f1": 0.8741442924599387
+    },
+    {
+     "params": {
+      "kernel": "linear",
+      "C": 1
+     },
+     "val_macro_f1": 0.8741442924599387
+    }
+   ],
+   "validation": {
+    "svm": {
+     "macro_f1": 0.8816428814159034,
+     "accuracy": 0.8820638820638821,
+     "per_class": {
+      "happy": {
+       "precision": 0.883495145631068,
+       "recall": 0.8504672897196262,
+       "f1": 0.8666666666666667,
+       "support": 214
+      },
+      "sad": {
+       "precision": 0.8577777777777778,
+       "recall": 0.9018691588785047,
+       "f1": 0.8792710706150342,
+       "support": 214
+      },
+      "angry": {
+       "precision": 0.9186602870813397,
+       "recall": 0.897196261682243,
+       "f1": 0.9078014184397163,
+       "support": 214
+      },
+      "neutral": {
+       "precision": 0.867816091954023,
+       "recall": 0.877906976744186,
+       "f1": 0.8728323699421965,
+       "support": 172
+      }
+     },
+     "confusion_matrix": [
+      [
+       182,
+       12,
+       11,
+       9
+      ],
+      [
+       6,
+       193,
+       4,
+       11
+      ],
+      [
+       13,
+       6,
+       192,
+       3
+      ],
+      [
+       5,
+       14,
+       2,
+       151
+      ]
+     ],
+     "labels": [
+      "happy",
+      "sad",
+      "angry",
+      "neutral"
+     ]
+    },
+    "dummy": {
+     "macro_f1": 0.25079980576988425,
+     "accuracy": 0.25552825552825553,
+     "per_class": {
+      "happy": {
+       "precision": 0.2803738317757009,
+       "recall": 0.2803738317757009,
+       "f1": 0.2803738317757009,
+       "support": 214
+      },
+      "sad": {
+       "precision": 0.2534562211981567,
+       "recall": 0.2570093457943925,
+       "f1": 0.2552204176334107,
+       "support": 214
+      },
+      "angry": {
+       "precision": 0.28699551569506726,
+       "recall": 0.29906542056074764,
+       "f1": 0.2929061784897025,
+       "support": 214
+      },
+      "neutral": {
+       "precision": 0.18125,
+       "recall": 0.1686046511627907,
+       "f1": 0.1746987951807229,
+       "support": 172
+      }
+     },
+     "confusion_matrix": [
+      [
+       60,
+       53,
+       58,
+       43
+      ],
+      [
+       47,
+       55,
+       63,
+       49
+      ],
+      [
+       54,
+       57,
+       64,
+       39
+      ],
+      [
+       53,
+       52,
+       38,
+       29
+      ]
+     ],
+     "labels": [
+      "happy",
+      "sad",
+      "angry",
+      "neutral"
+     ]
+    }
+   }
+  }
+ },
+ "whisper_layers": {
+  "3": {
+   "params": {
+    "kernel": "rbf",
+    "C": 10,
+    "gamma": "scale"
+   },
+   "val_macro_f1": 0.8235880419912469
+  },
+  "6": {
+   "params": {
+    "kernel": "rbf",
+    "C": 10,
+    "gamma": "scale"
+   },
+   "val_macro_f1": 0.8744658173052896
+  },
+  "9": {
+   "params": {
+    "kernel": "rbf",
+    "C": 10,
+    "gamma": "scale"
+   },
+   "val_macro_f1": 0.8816428814159034
+  },
+  "12": {
+   "params": {
+    "kernel": "rbf",
+    "C": 10,
+    "gamma": "scale"
+   },
+   "val_macro_f1": 0.8593129721533425
+  }
+ },
+ "train": {
+  "clips": 3944,
+  "speakers": 81
+ },
+ "val": {
+  "clips": 814,
+  "speakers": 17
+ },
+ "environment": {
+  "python": "3.13.0",
+  "platform": "Windows-11-10.0.26300-SP0",
+  "cuda": "12.4",
+  "gpu": "NVIDIA GeForce RTX 3070 Laptop GPU",
+  "packages": {
+   "torch": "2.6.0+cu124",
+   "transformers": "5.8.0",
+   "peft": "0.21.2",
+   "accelerate": "1.15.0",
+   "huggingface_hub": "1.33.0",
+   "librosa": "1.0.0",
+   "numpy": "2.2.3",
+   "soundfile": "0.12.1"
+  },
+  "git_commit": "34797fd6b99175eb5eebda2e2d8017c98fe227dd"
+ }
+}
