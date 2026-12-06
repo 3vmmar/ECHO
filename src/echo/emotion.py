@@ -85,14 +85,15 @@ def features(audio):
 
 
 class WhisperEncoder:
-    """Frozen Whisper Small encoder over a WINDOW_SECONDS window. Runs on the CPU by
-    default, so it never competes with ASR training for GPU memory."""
+    """Frozen Whisper Small encoder over a WINDOW_SECONDS window, in float32 on the GPU
+    when there is one (the GPU and CPU give the same features to rounding)."""
 
-    def __init__(self, model=WHISPER_MODEL, device="cpu", revision=None):
+    def __init__(self, model=WHISPER_MODEL, device=None, revision=None):
         import torch
         from transformers import WhisperFeatureExtractor, WhisperModel
         self.torch = torch
-        self.device = device
+        self.device = device or ("cuda" if torch.cuda.is_available() else "cpu")
+        device = self.device
         self.extractor = WhisperFeatureExtractor.from_pretrained(model, revision=revision)
         encoder = WhisperModel.from_pretrained(model, revision=revision, torch_dtype=torch.float32).get_encoder()
         positions = int(WINDOW_SECONDS * WHISPER_FRAME_RATE)
@@ -102,7 +103,7 @@ class WhisperEncoder:
         encoder.config.max_source_positions = positions
         self.encoder = encoder.to(device).eval()
         self.info = {"model": model, "revision": revision or getattr(encoder.config, "_commit_hash", None),
-                     "layers": list(WHISPER_LAYERS), "window_seconds": WINDOW_SECONDS}
+                     "layers": list(WHISPER_LAYERS), "window_seconds": WINDOW_SECONDS, "device": self.device}
 
     def embed(self, audios, batch_size=16):
         window = int(WINDOW_SECONDS * SR)
