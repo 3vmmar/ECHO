@@ -1,0 +1,4 @@
+{
+ "_about": "Sentence end times in seconds, given by ear, for recordings whose pauses are too unclear for the automatic cut (decision of 2026-12-06). scripts/03h_cut_emotion.py moves each time to the quietest point within 0.5 s.",
+ "S03_neutral_1": [4, 7, 10, 14, 17, 21, 25]
+}

@@ -50,7 +50,8 @@ Take a short break (a minute or two) between take 1 and take 2.
 
 - Name each file `<speaker>_<style>_<take>`, for example `S07_sad_2.m4a`. Any common audio format is fine (m4a, wav, mp3, ogg, opus).
 - Copy the eight files to `C:\ECHO_DATA\raw\emotion\<speaker>\`, for example `C:\ECHO_DATA\raw\emotion\S07\`. Never put them in the repository.
-- `python scripts/03h_cut_emotion.py C:/ECHO_DATA/raw/emotion/S07` (or section 3 of notebook 05) splits each file at the pauses into eight clips named `S07_E3_sad_2.wav` (speaker 7, sentence 3, sad, take 2) and registers them.
+- `python scripts/03h_cut_emotion.py C:/ECHO_DATA/raw/emotion/S07` (or section 3 of notebook 05) splits each file at the pauses (sound within 20 dB of the loudest part counts as speech) into eight clips named `S07_E3_sad_2.wav` (speaker 7, sentence 3, sad, take 2) and registers them.
+- If a recording has no clear pauses (the cutter prints `NOT CUT`), listen to it and write down the time where each of the first seven sentences ends, in seconds. Add them to `configs/emotion_manual_cuts.json` under the file name without extension, for example `"S03_neutral_1": [4, 7, 10, 14, 17, 21, 25]`, and run the cutter again.
 
 Before anything is trained, a team member listens to every clip and marks a clip as excluded only for a technical or reading reason: wrong words, noise, clipping, or a style that was clearly not acted (for example a "sad" clip that sounds identical to the neutral one). This is decided by listening only, never from a model's output, and the reason goes in `exclusion_reason`.
 

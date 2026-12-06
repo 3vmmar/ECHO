@@ -225,6 +225,7 @@ def test():
     for n in ("V-MFCC", "V-W"):
         preds["egyptian"][n] = models[n]["pipeline"].predict(feats[n](eg))
     speakers = sorted(set(geg))
+    styles_of = {s: [t for t in emotion.STYLES if any(y == t and g == s for y, g in zip(yeg, geg))] for s in speakers}
     if len(speakers) >= 2:
         for n in ("V-MFCC", "V-W"):
             Xen, Xeg = feats[n](ytr_clips), feats[n](eg)
@@ -242,10 +243,12 @@ def test():
         r = emotion.evaluate({"pipeline": _Fixed(p)}, np.zeros((len(eg), 1)), yeg, train_y=ytr, seed=SEED)
         r["bootstrap"] = emotion.bootstrap(yeg, p, geg, seed=SEED)
         r["per_speaker"] = {s: emotion._macro_f1([y for y, g in zip(yeg, geg) if g == s],
-                                                 [q for q, g in zip(p, geg) if g == s]) for s in speakers}
+                                                 [q for q, g in zip(p, geg) if g == s], labels=styles_of[s])
+                            for s in speakers}   # over the styles each speaker recorded
         r["meets_target"] = bool(r["svm"]["macro_f1"] >= TARGET_MACRO_F1)
         report["egyptian"][n] = r
     report["egyptian"]["clips"], report["egyptian"]["speakers"] = len(eg), speakers
+    report["egyptian_styles_per_speaker"] = styles_of
 
     pairs = [("egyptian", "V-MFCC", "V-W"), ("egyptian", "V-MFCC", "V-MFCC+EG"), ("egyptian", "V-W", "V-W+EG"),
              ("english_test", "V-MFCC", "V-W")]

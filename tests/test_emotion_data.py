@@ -65,3 +65,30 @@ def test_cutting_a_recording_gives_eight_clips_in_test(tmp_path, monkeypatch):
     assert {r["partition"] for r in rows} == {"test"} and not notes
     assert all((tmp_path / r["wav_path"]).exists() for r in rows)
     assert all(0 <= r["duration"] - (1.5 + 0.1 * i) <= 2 * cut.LEAD_IN_S + 0.1 for i, r in enumerate(rows))
+
+
+def test_hand_given_end_times_move_into_the_pauses(tmp_path, monkeypatch):
+    cut = script("03h_cut_emotion.py")
+    monkeypatch.setattr(paths, "DATA_ROOT", tmp_path)
+    monkeypatch.setattr(paths, "EMOTION_DIR", tmp_path / "emotion")
+    monkeypatch.setattr(paths, "CONFIG_DIR", tmp_path)
+    monkeypatch.setattr(cut, "BLOCKS_DIR", tmp_path / "blocks")
+    sr, rng = 16000, np.random.default_rng(0)
+    parts, ends = [np.zeros(sr // 2)], []
+    for k in range(8):           # 1.5 s sentences, only 0.4 s apart: too close for the automatic cut
+        t = np.arange(int(1.5 * sr)) / sr
+        parts += [0.3 * np.sin(2 * np.pi * (150 + 10 * k) * t), np.zeros(int(0.4 * sr))]
+        ends.append(sum(map(len, parts)) / sr - 0.2)
+    audio = (np.concatenate(parts) + 1e-3 * rng.standard_normal(sum(map(len, parts)))).astype(np.float32)
+    src = tmp_path / "S07_happy_1.wav"
+    sf.write(src, audio, sr)
+    given = [round(e) for e in ends[:-1]]                # whole seconds, as a listener gives them
+    assert max(abs(g - e) for g, e in zip(given, ends)) >= 0.3
+    (tmp_path / "emotion_manual_cuts.json").write_text(f'{{"S07_happy_1": {given}}}', encoding="utf-8")
+    rows, notes = cut.cut(src, "S07", "happy", "1")
+    assert len(rows) == 8 and not notes
+    # each clip holds its whole sentence and none of its neighbours
+    starts = [0.5 + k * 1.9 for k in range(8)]
+    for k, (a, b) in enumerate(cut.cut_at(audio, given)):
+        assert a / sr <= starts[k] + 0.05 and b / sr >= starts[k] + 1.45
+        assert (k == 0 or a / sr > starts[k] - 0.4) and (k == 7 or b / sr < starts[k] + 1.9)

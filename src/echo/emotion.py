@@ -165,8 +165,8 @@ def fit(params, X, y, seed=42, sample_weight=None):
     return pipe.fit(X, y) if sample_weight is None else pipe.fit(X, y, svc__sample_weight=sample_weight)
 
 
-def _macro_f1(y, pred):
-    return float(f1_score(y, pred, average="macro", labels=STYLES, zero_division=0))
+def _macro_f1(y, pred, labels=STYLES):
+    return float(f1_score(y, pred, average="macro", labels=labels, zero_division=0))
 
 
 def train(train_X, train_y, val_X, val_y, seed=42, sample_weight=None):

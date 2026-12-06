@@ -9,8 +9,17 @@ converts it to 16 kHz mono, cuts it at the 7 longest pauses and writes
 - one row per clip in ECHO_DATA/manifests/emotion_manifest.csv, partition "test"
   (every Egyptian vocal-style speaker is an evaluation speaker)
 
-Recordings already cut are skipped. A recording without clear pauses is not
-cut. Clips shorter than 0.8 s or longer than 6 s are printed as CHECK: listen to
+Speech is audio within CUT_TOP_DB (20 dB) of the loudest frame: phone
+recordings have background noise only 30 to 40 dB below the voice, so the 35 dB
+threshold of the read-script cutter finds no pauses (decision of 2026-12-06).
+
+A recording whose pauses are too unclear can be cut at sentence ends given by
+ear in configs/emotion_manual_cuts.json: {"<file name without extension>": [7
+end times in seconds]}. Each time moves to the quietest point within
+MANUAL_SEARCH_S, and each piece keeps its speech plus LEAD_IN_S on each side.
+
+Recordings already cut are skipped. A recording without clear pauses and
+without hand-given times is not cut. Clips shorter than 0.8 s or longer than 6 s are printed as CHECK: listen to
 them, and to every clip, before the freeze, and mark a bad clip in the manifest
 as status "excluded" with a reason (wrong words, noise, clipping, style not
 acted). Decide by listening only, never from a model's output.
@@ -19,21 +28,49 @@ Usage: python scripts/03h_cut_emotion.py <folder of recordings>
 """
 
 import csv
+import json
 import re
 import sys
 from pathlib import Path
 
+import librosa
 import soundfile as sf
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 from echo import paths  # noqa: E402
-from echo.audio import LEAD_IN_S, SAMPLE_RATE, convert, load, split_into_lines  # noqa: E402,F401
+from echo.audio import LEAD_IN_S, SAMPLE_RATE, _quietest, convert, load, split_into_lines  # noqa: E402
 
 PATTERN = re.compile(r"(S\d\d)_(happy|sad|angry|neutral)_([12])")
 AUDIO = {".wav", ".m4a", ".mp3", ".ogg", ".opus", ".flac", ".aac", ".webm"}
 SENTENCES = 8
 CHECK_MIN_S, CHECK_MAX_S = 0.8, 6.0
 BLOCKS_DIR = paths.WAV16K_DIR / "emotion_blocks"
+CUT_TOP_DB = 20
+MANUAL_SEARCH_S = 0.5
+
+
+def manual_cuts():
+    """{recording name: [sentence end times in s]} from configs/emotion_manual_cuts.json."""
+    f = paths.CONFIG_DIR / "emotion_manual_cuts.json"
+    if not f.exists():
+        return {}
+    return {k: v for k, v in json.loads(f.read_text(encoding="utf-8")).items() if not k.startswith("_")}
+
+
+def cut_at(audio, ends_s, rate=SAMPLE_RATE, top_db=CUT_TOP_DB):
+    """Bounds of len(ends_s) + 1 sentences cut near hand-given end times."""
+    search = int(MANUAL_SEARCH_S * rate)
+    cuts = [_quietest(audio, max(0, int(t * rate) - search), min(len(audio), int(t * rate) + search), rate)
+            for t in ends_s]
+    edges = [0] + cuts + [len(audio)]
+    speech = librosa.effects.split(audio, top_db=top_db, frame_length=1024, hop_length=256)
+    pad, bounds = int(LEAD_IN_S * rate), []
+    for lo, hi in zip(edges[:-1], edges[1:]):
+        inside = [(max(a, lo), min(b, hi)) for a, b in speech if b > lo and a < hi]
+        if not inside:
+            raise ValueError(f"no speech between {lo / rate:.2f} s and {hi / rate:.2f} s")
+        bounds.append((max(lo, inside[0][0] - pad), min(hi, inside[-1][1] + pad)))
+    return bounds
 
 
 def cut(src, speaker, style, take):
@@ -41,15 +78,20 @@ def cut(src, speaker, style, take):
     wav = BLOCKS_DIR / f"{src.stem}.wav"
     convert(src, wav)
     audio = load(wav)
+    by_ear = manual_cuts().get(src.stem)
     try:
-        bounds, used, unused = split_into_lines(audio, SENTENCES)
+        if by_ear is not None:
+            if len(by_ear) != SENTENCES - 1:
+                raise ValueError(f"{len(by_ear)} hand-given end times, expected {SENTENCES - 1}")
+            bounds = cut_at(audio, by_ear)
+        else:
+            bounds, used, unused = split_into_lines(audio, SENTENCES, top_db=CUT_TOP_DB)
+            if used < 1.5 * unused or used < 0.6:
+                raise ValueError(f"no clear pause between sentences (shortest sentence pause {used:.2f} s, "
+                                 f"longest pause inside a sentence {unused:.2f} s)")
     except ValueError:
         wav.unlink()
         raise
-    if used < 1.5 * unused or used < 0.6:
-        wav.unlink()
-        raise ValueError(f"no clear pause between sentences (shortest sentence pause {used:.2f} s, "
-                         f"longest pause inside a sentence {unused:.2f} s)")
     out_dir = paths.EMOTION_DIR / speaker
     out_dir.mkdir(parents=True, exist_ok=True)
     rows, notes = [], []
@@ -90,7 +132,8 @@ if __name__ == "__main__":
             failed.append(f"{f.name}: {e}")
             continue
         all_rows += rows
-        print(f"{f.name}: 8 clips, {sum(r['duration'] for r in rows):.1f} s of speech"
+        how = " (cut at hand-given times)" if f.stem in manual_cuts() else ""
+        print(f"{f.name}: 8 clips{how}, {sum(r['duration'] for r in rows):.1f} s of speech"
               + "".join(f"\n  {n}" for n in notes))
     if all_rows:
         new = not manifest.exists()

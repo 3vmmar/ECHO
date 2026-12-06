@@ -85,13 +85,14 @@ def _quietest(audio, first, last, rate):
     return first + int(np.argmin(rms)) * hop
 
 
-def split_into_lines(audio, n, rate=SAMPLE_RATE):
+def split_into_lines(audio, n, rate=SAMPLE_RATE, top_db=SILENCE_TOP_DB):
     """Cut a read script into its n lines at the n - 1 longest pauses.
 
-    Returns (bounds, shortest_cut_pause_s, longest_kept_pause_s). Raises if the
-    recording has fewer than n stretches of speech.
+    Speech is audio within top_db of the loudest frame. Returns (bounds,
+    shortest_cut_pause_s, longest_kept_pause_s). Raises if the recording has
+    fewer than n stretches of speech.
     """
-    speech = librosa.effects.split(audio, top_db=SILENCE_TOP_DB,
+    speech = librosa.effects.split(audio, top_db=top_db,
                                    frame_length=1024, hop_length=256)
     if len(speech) < n:
         raise ValueError(f"found {len(speech)} stretches of speech, fewer than {n} lines")
