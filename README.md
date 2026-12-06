@@ -6,7 +6,7 @@ ECHO is a DSAI 456 course project. A student records a short spoken diary entry 
 
 The main task is accurate Egyptian Arabic transcription. A secondary classifier shows the expressed vocal style (happy, sad, angry or neutral), and optional text sentiment is shown separately. Neither output is a diagnosis or a measure of how the user actually feels.
 
-> **Status: round 1 evaluated; addendum in progress.** The frozen round (A, B, C and the added Small and Medium systems) was trained, frozen and evaluated once on test. An addendum (notebook 07) adds B2, Whisper Large-v3 Turbo and a second training round, chosen on validation and frozen separately. The repository contains no audio, transcripts, checkpoints or predictions.
+> **Status: round 1 and the addendum evaluated.** The frozen round (A, B, C and the added Small and Medium systems) was trained, frozen and evaluated once on test (`results/tables/final_evaluation.json`). The addendum (notebook 07) added B2, Whisper Large-v3 Turbo and a second training round, chosen on validation, frozen separately and evaluated once (`results/tables/addendum_evaluation.json`). The repository contains no audio, transcripts, checkpoints or predictions.
 
 ## Research question
 
@@ -229,7 +229,7 @@ At batch size 1 with gradient checkpointing and bf16 autocast, Whisper Small wit
 - [x] Notebooks run the full pipeline (baselines, training, selection, freeze, final test)
 - [x] Train, select and freeze (notebook 03)
 - [x] Final evaluation (notebook 04)
-- [ ] Addendum: B2, Whisper Large-v3 Turbo and round 2 (notebook 07)
+- [x] Addendum: B2, Whisper Large-v3 Turbo and round 2 (notebook 07)
 - [ ] Emotion recordings and the usability study
 
 ## Limitations

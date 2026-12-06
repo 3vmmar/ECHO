@@ -1,0 +1,58 @@
+{
+ "addendum_sha256": "1bac36a65404bd02",
+ "frozen_sha256": "7f93312d0324efb3",
+ "git_commit": "eccefaa25d62dbdad9b3911f9ea9be2d154ad4f1",
+ "b2": {
+  "system": "B2-cs",
+  "model": "IbrahimAmin/code-switched-egyptian-arabic-whisper-small",
+  "revision": "9e5bb219bc873b87e03fa156a17000a42a0ea3f9",
+  "val_wer": 0.5513018906008208,
+  "candidates_val_wer": {
+   "B2-cs": 0.5513018906008208,
+   "B2-egy1": 0.620937899481935,
+   "B2-egy4": 0.6524927672744398
+  }
+ },
+ "selected": {
+  "C-T": {
+   "run": "t_r16_all",
+   "adapter_dir": "C:\\ECHO_DATA\\checkpoints\\t_r16_all\\best",
+   "adapter_sha256": "b217bb381cdd511d",
+   "best_step": 1000,
+   "best_val_wer": 0.308589195491644,
+   "full_val_wer": 0.3249680414451995
+  },
+  "C-TQ": {
+   "run": "t_q16_all",
+   "adapter_dir": "C:\\ECHO_DATA\\checkpoints\\t_q16_all\\best",
+   "adapter_sha256": "272f854d2bd27654",
+   "best_step": 700,
+   "best_val_wer": 0.31072677808006216,
+   "full_val_wer": 0.3246316356051941
+  },
+  "C2": {
+   "run": "s_r32_all_read",
+   "adapter_dir": "C:\\ECHO_DATA\\checkpoints\\s_r32_all_read\\best",
+   "adapter_sha256": "2f599a881d20cf2f",
+   "best_step": 700,
+   "best_val_wer": 0.4088612514574427,
+   "full_val_wer": 0.4203054565027249
+  },
+  "C-M2": {
+   "run": "m_r16_all",
+   "adapter_dir": "C:\\ECHO_DATA\\checkpoints\\m_r16_all\\best",
+   "adapter_sha256": "d8d2c03dbd1d0fc3",
+   "best_step": 200,
+   "best_val_wer": 0.3219976680917217,
+   "full_val_wer": 0.35463903653367423
+  },
+  "C-MQ2": {
+   "run": "m_q16_all",
+   "adapter_dir": "C:\\ECHO_DATA\\checkpoints\\m_q16_all\\best",
+   "adapter_sha256": "89b463a4000e0845",
+   "best_step": 200,
+   "best_val_wer": 0.3151962689467548,
+   "full_val_wer": 0.363251026037812
+  }
+ }
+}
