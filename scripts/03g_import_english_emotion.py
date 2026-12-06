@@ -22,6 +22,7 @@ Usage: python scripts/03g_import_english_emotion.py
 import csv
 import json
 import random
+from concurrent.futures import ThreadPoolExecutor
 import sys
 from pathlib import Path
 
@@ -118,8 +119,8 @@ if __name__ == "__main__":
         SPLIT_FILE.write_text(json.dumps(split, indent=1) + "\n", encoding="utf-8")
     partition = {s: p for p in ("train", "val", "test") for s in split[p]}
 
-    rows = []
-    for i, (dataset, speaker, gender, stem, style, intensity, sentence, src) in enumerate(items, 1):
+    def row(item):
+        dataset, speaker, gender, stem, style, intensity, sentence, src = item
         rel = f"public/{dataset}/wav16k/{stem}.wav"
         dst = paths.DATA_ROOT / rel
         status, reason, duration = "ok", "", 0.0
@@ -131,19 +132,24 @@ if __name__ == "__main__":
                 status, reason = "excluded", f"shorter than {MIN_SECONDS} s"
         except Exception as e:  # a few CREMA-D files are known to be empty or broken
             status, reason = "excluded", f"unreadable: {type(e).__name__}"
-        rows.append({"dataset": dataset, "speaker_id": speaker, "gender": gender,
-                     "partition": partition[speaker], "clip_id": f"{dataset}_{stem}",
-                     "intended_style": style, "intensity": intensity, "sentence": sentence,
-                     "duration": round(duration, 3), "wav_path": rel, "status": status,
-                     "exclusion_reason": reason})
-        print(f"converted {i}/{len(items)}", end="\r")
+        return {"dataset": dataset, "speaker_id": speaker, "gender": gender,
+                "partition": partition[speaker], "clip_id": f"{dataset}_{stem}",
+                "intended_style": style, "intensity": intensity, "sentence": sentence,
+                "duration": round(duration, 3), "wav_path": rel, "status": status,
+                "exclusion_reason": reason}
+
+    rows = []
+    with ThreadPoolExecutor(8) as pool:   # ffmpeg runs in its own process, so threads convert in parallel
+        for i, r in enumerate(pool.map(row, items), 1):   # map keeps the input order
+            rows.append(r)
+            if i % 500 == 0 or i == len(items):
+                print(f"converted {i}/{len(items)}", flush=True)
 
     MANIFEST.parent.mkdir(parents=True, exist_ok=True)
     with open(MANIFEST, "x", newline="", encoding="utf-8") as fh:
         w = csv.DictWriter(fh, fieldnames=FIELDS)
         w.writeheader()
         w.writerows(rows)
-    print()
     for p in ("train", "val", "test"):
         ok = [r for r in rows if r["partition"] == p and r["status"] == "ok"]
         print(f"{p}: {len(split[p])} speakers, {len(ok)} clips, {sum(r['duration'] for r in ok) / 3600:.2f} h")

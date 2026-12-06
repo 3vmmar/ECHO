@@ -19,7 +19,8 @@ Steps, each run once
     python scripts/10_train_emotion.py --test     scores the test speakers once; writes
                                                   results/tables/emotion_evaluation.json
 Features are cached in ECHO_DATA/emotion/ (features_mfcc.npz, features_whisper_small.npz).
-The Whisper encoder runs on the CPU, so this can run while ASR training uses the GPU.
+The Whisper encoder runs on the GPU when there is one (float32); MFCC and prosody features
+run on every CPU core.
 """
 
 import argparse
@@ -74,11 +75,11 @@ def matrix(clips, kind):
     global _encoder
     cache = _read_cache(kind)
     new = [c for c in clips if c["clip_id"] not in cache]
-    for start in range(0, len(new), 256):
-        chunk = new[start:start + 256]
+    for start in range(0, len(new), 512):
+        chunk = new[start:start + 512]
         audios = [load(c["wav_path"]) for c in chunk]
-        if kind == "mfcc":
-            values = [emotion.features(a) for a in audios]
+        if kind == "mfcc":   # librosa's pitch tracker is CPU-only: one clip per core
+            values = joblib.Parallel(n_jobs=-1)(joblib.delayed(emotion.features)(a) for a in audios)
         else:
             _encoder = _encoder or emotion.WhisperEncoder()
             values = list(_encoder.embed(audios))
