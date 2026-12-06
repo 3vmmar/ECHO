@@ -37,7 +37,7 @@ Systems added after the freeze (`configs/protocol_addendum.json`). The frozen re
 
 ## 5. Notebooks 05 and 06
 
-- [ ] `05_vocal_style_classifier`: needs the acted-emotion recordings (`scripts/03c_register_emotion.py`).
+- [ ] `05_vocal_style_classifier`: imports RAVDESS and CREMA-D once, cuts the Egyptian recordings in `C:/ECHO_DATA/raw/emotion/<speaker>/`, selects on English validation speakers, then (after listening to the Egyptian clips and committing) freezes and tests once. The Whisper features run on the CPU, so this can run beside notebook 07.
 - [ ] `06_usability_study`: needs participants and the app (`python app/app.py --system C --adapter <frozen adapter dir>`).
 
 ## 6. Report and presentation

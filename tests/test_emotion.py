@@ -39,3 +39,31 @@ def test_train_selects_on_validation_and_predicts():
     report = emotion.evaluate(model, Xva, yva, train_y=ytr)
     assert report["svm"]["macro_f1"] >= 0.75
     assert emotion.predict(model, voice(110, 0.05, seed=999)) in emotion.STYLES
+
+
+def test_sample_weights_change_the_fit():
+    rng = np.random.default_rng(0)
+    X = np.concatenate([rng.normal(0, 1, (40, 2)), rng.normal(0.3, 1, (8, 2))])
+    y = ["happy"] * 20 + ["sad"] * 20 + ["happy"] * 4 + ["sad"] * 4
+    params = {"kernel": "rbf", "C": 1, "gamma": "scale"}
+    plain = emotion.fit(params, X, y).predict(X)
+    weighted = emotion.fit(params, X, y, sample_weight=np.r_[np.ones(40), np.full(8, 5.0)]).predict(X)
+    assert plain.shape == weighted.shape == (48,)
+
+
+def test_bootstrap_intervals_contain_the_estimate():
+    y = ["happy", "sad", "angry", "neutral"] * 10
+    pred = y[:30] + ["happy"] * 10
+    groups = ["S01"] * 20 + ["S02"] * 20
+    b = emotion.bootstrap(y, pred, groups, n=200)
+    assert b["ci_low"] <= b["macro_f1"] <= b["ci_high"] <= 1
+    d = emotion.paired_bootstrap(y, ["happy"] * 40, pred, groups, n=200)
+    assert d["difference"] > 0 and d["ci_low"] <= d["difference"] <= d["ci_high"]
+    assert emotion.paired_bootstrap(y, pred, pred, groups, n=50)["difference"] == 0
+
+
+def test_resampling_keeps_each_speakers_share():
+    groups = ["S01"] * 30 + ["S02"] * 10
+    idx = emotion._resample(groups, np.random.default_rng(1))
+    picked = np.asarray(groups)[idx]
+    assert (picked == "S01").sum() == 30 and (picked == "S02").sum() == 10

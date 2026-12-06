@@ -7,8 +7,14 @@ Interface
   returned. The reference is the adjudicated transcript of the clip's
   transcript_version when one exists, otherwise the first pass.
 - source(speaker_id): the data source a speaker ID belongs to.
-- emotion_clips(partition): clips with status "ok", each a dict with
-  speaker_id, clip_id, sentence_id, intended_style, take and wav_path.
+- emotion_clips(partition): the Egyptian acted vocal-style clips with status
+  "ok", each a dict with speaker_id, clip_id, sentence_id, intended_style, take
+  and wav_path. Every Egyptian vocal-style speaker is an evaluation speaker,
+  so all of them are in partition "test" (decision of 2026-12-05).
+- english_emotion_clips(partition): the English acted clips (RAVDESS and
+  CREMA-D) with status "ok", split by speaker in configs/split_english_emotion.json;
+  each a dict with dataset, speaker_id, clip_id, intended_style, intensity and
+  wav_path.
 - split(): {speaker_id: partition} from configs/split.json (natural-speech
   speakers) and configs/split_public.json (MGB-3 programmes).
 - check(): a list of problems, empty when the corpus is consistent. Covers
@@ -35,8 +41,9 @@ speakers, and no TTS voice may be cloned from a corpus speaker, or the speaker
 split would leak.
 
 Invariant: requesting the "test" partition raises TestPartitionLocked unless
-configs/frozen.json exists. This module is the single place that enforces
-"test speakers are used only for the final evaluation".
+configs/frozen.json exists (diary clips) or configs/frozen_emotion.json exists
+(vocal-style clips, Egyptian and English). This module is the single place that
+enforces "test speakers are used only for the final evaluation".
 """
 
 import csv
@@ -135,8 +142,34 @@ def diary_clips(partition, sources=DEFAULT_SOURCES):
     return clips
 
 
+def emotion_frozen_file():
+    return paths.CONFIG_DIR / "frozen_emotion.json"
+
+
+def _emotion_guard(partition):
+    if partition not in PARTITIONS:
+        raise ValueError(f"unknown partition {partition!r}")
+    if partition == "test" and not emotion_frozen_file().exists():
+        raise TestPartitionLocked(
+            "Vocal-style test speakers are locked until configs/frozen_emotion.json exists "
+            "(python scripts/10_train_emotion.py --freeze).")
+
+
+def english_emotion_clips(partition):
+    _emotion_guard(partition)
+    return [{
+        "dataset": row["dataset"],
+        "speaker_id": row["speaker_id"],
+        "clip_id": row["clip_id"],
+        "intended_style": row["intended_style"],
+        "intensity": row["intensity"],
+        "wav_path": str(paths.DATA_ROOT / row["wav_path"]),
+    } for row in _read("english_emotion_manifest.csv")
+        if row["partition"] == partition and row["status"] == "ok"]
+
+
 def emotion_clips(partition):
-    _guard(partition)
+    _emotion_guard(partition)
     return [{
         "speaker_id": row["speaker_id"],
         "clip_id": row["clip_id"],
@@ -170,7 +203,11 @@ def check():
         for r in rows:
             where = f"{name}: {r['clip_id']}"
             speaker_parts.setdefault(r["speaker_id"], set()).add(r["partition"])
-            if r["speaker_id"].startswith("P"):
+            if not is_diary:
+                if r["partition"] != "test" or source(r["speaker_id"]) != "natural":
+                    problems.append(f"{where}: Egyptian vocal-style clips must come from an S## "
+                                    f"speaker in partition test")
+            elif r["speaker_id"].startswith("P"):
                 if r["partition"] != "pilot":
                     problems.append(f"{where}: pilot speaker {r['speaker_id']} must have partition pilot")
             elif source(r["speaker_id"]) in EXTRA_SOURCES:

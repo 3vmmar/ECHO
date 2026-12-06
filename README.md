@@ -71,7 +71,7 @@ The settings are defined in [`configs/protocol.json`](configs/protocol.json).
 
 - **MGB-3** ([Hugging Face mirror](https://huggingface.co/datasets/MightyStudent/Egyptian-ASR-MGB-3), revision `278ac692`) is Egyptian broadcast speech from about 80 YouTube programmes in seven genres, transcribed by hand. It has no speaker labels, so whole programmes are the unit (IDs `M` + programme number, for example `M25` = cooking 25). `scripts/01b_make_public_split.py` splits each genre into contiguous blocks of programmes (seed 42), so every genre is in every partition and consecutive episodes of a show stay together. The split is fixed in [`configs/split_public.json`](configs/split_public.json). `scripts/03f_import_public.py` converts its transcripts to the project spelling guide and excludes 87 of 1,159 segments: 21 longer than Whisper's 30 s window and 66 whose transcript does not match the audio by speaking rate. Neither the mirror nor the MGB site (which refuses automated access) states a licence we could read; it is used for non-commercial academic research with citation.
 - **Project recordings** are consented, private, and live outside the repository. The natural-speech speaker split in [`configs/split.json`](configs/split.json) (seed 42) is unchanged; speakers recorded later can still be added and evaluated as a separate diary test.
-- **Emotion model.** The acted-emotion set (8 sentences, 4 styles, 2 takes per speaker) has not been recorded yet; notebook 05 stops with a clear message until `emotion_manifest.csv` exists.
+- **Emotion model.** Cross-lingual (decision of 2026-12-05): trained and tuned on English acted speech (RAVDESS, CREMA-D), tested on the Egyptian speakers who recorded the acted set (8 sentences, 4 styles, 2 takes). MFCC and prosody SVM (the proposal's) against an SVM on frozen Whisper Small encoder features.
 
 Data is private and for academic use only. It lives outside the repository at `C:\ECHO_DATA`, which can be relocated with the `ECHO_DATA` environment variable.
 
@@ -103,7 +103,7 @@ Open the notebooks in order and use **Run all**. Each one calls the scripts belo
 | `03_lora_training` | Validation baselines A, B, A-M; all 10 LoRA and QLoRA runs; selection; freeze | many hours |
 | `04_final_evaluation` | Test predictions for every system, once; tables, bootstrap, success criteria, figures | about an hour |
 | `07_addendum_b2_turbo` | B2 candidates, Turbo baseline, 7 round-2 runs, selection, addendum freeze, one test run; figures for every system | many hours |
-| `05_vocal_style_classifier` | Vocal-style classifier (needs the emotion recordings) | minutes |
+| `05_vocal_style_classifier` | Vocal-style classifier: English data import, Egyptian recordings, selection, freeze, test once | about an hour the first time |
 | `06_usability_study` | Study plan and results (needs participants) | minutes |
 
 Before the freeze step in notebook 03, commit the code (`src`, `scripts`, `configs`, `app`, `tests`): the freeze records the commit and refuses a modified code state. Notebook outputs, logs and results may change.
@@ -115,7 +115,8 @@ Before the freeze step in notebook 03, commit the code (`src`, `scripts`, `confi
 | Cut a recording into clips with a blank transcription sheet | `python scripts/03_convert_audio.py <recording> <prefix>` |
 | Cut a read-script recording, one clip per line, text pre-filled | `python scripts/03d_cut_read_script.py <recording> SC## <prefix>` (see [docs/reading_scripts](docs/reading_scripts/README.md)) |
 | Register the transcribed clips | `python scripts/03b_register_clips.py <clip folder> <S##, P## or R##> --annotator <initials>` |
-| Register acted-emotion recordings | `python scripts/03c_register_emotion.py <folder>` |
+| English acted-emotion data, once | `python scripts/03g_import_english_emotion.py` |
+| Cut and register Egyptian acted recordings | `python scripts/03h_cut_emotion.py C:/ECHO_DATA/raw/emotion/<speaker>` |
 | Check the corpus | `python scripts/04_check_corpus.py` |
 | Baselines on validation | `python scripts/05_transcribe.py --system A --partition val`, then `B`, `A-M` |
 | Score a prediction file | `python scripts/06_score.py C:/ECHO_DATA/predictions/A_val.json` |
@@ -126,7 +127,7 @@ Before the freeze step in notebook 03, commit the code (`src`, `scripts`, `confi
 | Final evaluation | `python scripts/09_final_evaluation.py` |
 | Addendum: commit, then freeze | `python scripts/08b_freeze_addendum.py --b2 <candidate> --select C-T=<run> ...` |
 | Addendum evaluation, once | `python scripts/09b_addendum_evaluation.py` |
-| Vocal-style classifier | `python scripts/10_train_emotion.py`, then `--test` once after freezing |
+| Vocal-style classifier | `python scripts/10_train_emotion.py`, commit, `--freeze`, commit, then `--test` once |
 | Diary app | `python app/app.py --system C --adapter <frozen adapter_dir>` |
 
 The notebooks run these steps for you; the commands are listed for running a single step by hand.
@@ -140,7 +141,7 @@ ECHO/
 │   ├── protocol.json          Fixed decoding settings and system definitions
 │   ├── split.json             Frozen speaker-to-partition assignment
 │   ├── *_header.csv           Column headers for the manifests and transcripts
-│   ├── emotion_sentences.csv  The 8 fixed emotion-corpus sentences (to be filled in)
+│   ├── emotion_sentences.csv  The 8 fixed emotion-corpus sentences
 │   ├── scoring/               Hesitation list and alternative spellings
 │   ├── lora/                  The declared LoRA search space, one JSON file per run
 │   └── frozen.json            Written once by 08_freeze_protocol.py; unlocks the test partition
@@ -158,7 +159,7 @@ ECHO/
 │   ├── asr.py                 Systems A, B and C under the fixed protocol
 │   ├── lora.py                LoRA training with validation early stopping
 │   ├── evaluation.py          Result tables, paired speaker bootstrap, success criteria
-│   ├── emotion.py             Vocal-style features and SVM
+│   ├── emotion.py             Vocal-style features (MFCC, Whisper encoder) and SVM
 │   ├── sentiment.py           Optional text sentiment
 │   └── diary.py               Local diary storage
 ├── tests/                     Unit tests through each module's interface
@@ -197,14 +198,16 @@ The full sequence from recording to final numbers is in [`docs/run_order.md`](do
 | `scripts/03e_make_reading_sheets.py` | Makes printable reading sheets with instructions from the 20 scripts | Ready |
 | `scripts/03f_import_public.py` | Imports MGB-3 by programme into train, validation and test, converted to the spelling guide, with quality exclusions | Ready, already run |
 | `scripts/03b_register_clips.py` | Adds transcribed clips to the diary manifest and transcripts | Ready |
-| `scripts/03c_register_emotion.py` | Converts and registers acted-emotion recordings | Ready |
+| `scripts/03c_register_emotion.py` | Converts and registers acted-emotion clips recorded one per file | Ready |
+| `scripts/03g_import_english_emotion.py` | Imports RAVDESS and CREMA-D and splits their speakers | Ready |
+| `scripts/03h_cut_emotion.py` | Cuts each Egyptian acted recording into its eight sentences and registers them | Ready |
 | `scripts/04_check_corpus.py` | Checks the manifests against the speaker split | Ready |
 | `scripts/05_transcribe.py` | Transcribes a partition with one system; never overwrites | Ready |
 | `scripts/06_score.py` | Scores predictions: strict WER, relaxed WER and CER | Ready |
 | `scripts/07_train_lora.py` | Trains one LoRA configuration with validation early stopping | Ready |
 | `scripts/08_freeze_protocol.py` | Freezes the scorer, protocol and selected checkpoint before testing | Ready |
 | `scripts/09_final_evaluation.py` | Final held-out evaluation with the paired bootstrap | Ready |
-| `scripts/10_train_emotion.py` | Trains and evaluates the vocal-style classifier | Ready |
+| `scripts/10_train_emotion.py` | Selects, freezes and evaluates the vocal-style classifier | Ready |
 
 ## Notebooks
 
@@ -239,7 +242,7 @@ At batch size 1 with gradient checkpointing and bf16 autocast, Whisper Small wit
 - Twelve test programmes give wide intervals and no population-level conclusions. The 5/6 improvement pattern is a consistency target, not a significance claim.
 - Most training audio is broadcast speech; the project's own recordings are a small share of it.
 - Adaptation can teach a model the project's spelling conventions as well as improve acoustic recognition. The relaxed-WER check exists to expose gains that depend on convention.
-- The vocal-style classifier is trained on acted expression and is not validated on natural diary speech.
+- The vocal-style classifier is trained on acted English expression, tested on two Egyptian speakers, and is not validated on natural diary speech.
 - The optional text sentiment output is an unevaluated demonstration feature.
 
 ## Team

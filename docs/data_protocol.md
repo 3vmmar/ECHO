@@ -12,7 +12,8 @@ All data lives in `C:\ECHO_DATA` (or the folder named by the `ECHO_DATA` environ
 | `raw/` | Original recordings, never modified |
 | `wav16k/` | 16 kHz mono conversions of the originals |
 | `clips/` | Diary clips of 5 to 20 seconds |
-| `emotion/` | Acted-emotion clips |
+| `emotion/` | Acted-emotion clips (Egyptian) and the vocal-style feature caches |
+| `public/` | Public data: MGB-3, RAVDESS and CREMA-D (and their 16 kHz copies) |
 | `manifests/` | `diary_manifest.csv`, `transcripts.csv`, `emotion_manifest.csv` |
 | `predictions/` | Model outputs, written once and never overwritten |
 | `checkpoints/` | LoRA adapters |
@@ -72,6 +73,18 @@ Column headers live in `configs/`. Fill one row per clip.
 | `speaker_id`, `partition` | As in the diary manifest |
 | `clip_id` | Unique clip name |
 | `sentence_id` | 1 to 8, matching `configs/emotion_sentences.csv` |
+
+Every Egyptian vocal-style speaker is an evaluation speaker, so `partition` is always `test` here (decision of 2026-12-05). Recordings of all eight sentences in one file are cut by `03h_cut_emotion.py`.
+
+**English emotion manifest** (`english_emotion_manifest.csv`, written by `03g_import_english_emotion.py`)
+
+| Column | Meaning |
+|---|---|
+| `dataset` | `ravdess` or `cremad` |
+| `speaker_id`, `gender` | `ravdess_01` to `ravdess_24`, `cremad_1001` to `cremad_1091`; the dataset's gender label |
+| `partition` | `train`, `val` or `test` from `configs/split_english_emotion.json` |
+| `clip_id`, `intended_style`, `intensity`, `sentence` | From the original file name |
+| `duration`, `wav_path`, `status`, `exclusion_reason` | As in the diary manifest |
 | `intended_style` | `happy`, `sad`, `angry` or `neutral` |
 | `take` | `1` or `2` |
 | `duration`, `wav_path`, `status`, `exclusion_reason` | As in the diary manifest |

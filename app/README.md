@@ -9,7 +9,7 @@ python app/app.py --system A
 python app/app.py --system C --adapter C:/ECHO_DATA/checkpoints/<run>/best
 ```
 
-Then open http://127.0.0.1:5000. Add `--sentiment` to show text sentiment, if `CAMeL-Lab/bert-base-arabic-camelbert-da-sentiment` is already in the local Hugging Face cache. The vocal style appears once `scripts/10_train_emotion.py` has saved `ECHO_DATA/checkpoints/emotion_svm.joblib`.
+Then open http://127.0.0.1:5000. Add `--sentiment` to show text sentiment, if `CAMeL-Lab/bert-base-arabic-camelbert-da-sentiment` is already in the local Hugging Face cache. The vocal style appears once `scripts/10_train_emotion.py` has saved `ECHO_DATA/checkpoints/emotion_svm.joblib` (the vocal-style system with the better English validation score; the Whisper-feature model runs on the CPU).
 
 ## Features
 
