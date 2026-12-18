@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ebedf4">
+<title>ECHO: talk to us</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 28'%3E%3Crect width='28' height='28' rx='9' fill='%230f1a3d'/%3E%3Cpath d='M7.5 12.5v3M10.75 9.5v9M14 6.5v15M17.25 10v8M20.5 12.5v3' stroke='%23f3f5fb' stroke-width='2.2' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="/static/app.css">
+<script>if (!localStorage.getItem("echo.lang")) localStorage.setItem("echo.lang", "ar");</script>
+<script src="/static/i18n.js"></script>
+</head>
+<body>
+<header class="topnav" id="top"></header>
+
+<main class="page collect talk" id="main" hidden>
+  <header class="page-head" data-rise>
+    <div><h1 data-t-html="tk.h">Talk to us, <em>about anything.</em></h1><p class="sub" data-t="tk.sub"></p></div>
+    <ol class="steps" id="steps" aria-label="Steps">
+      <li data-step="agree"><i>1</i><span data-t="tk.s1"></span></li>
+      <li data-step="talk"><i>2</i><span data-t="tk.s2"></span></li>
+      <li data-step="done"><i>3</i><span data-t="tk.s3"></span></li>
+    </ol>
+  </header>
+
+  <!-- 1. Consent, and the clips from earlier sessions still waiting for a transcript -->
+  <section class="kstep" id="sAgree" data-rise style="--d:1" aria-labelledby="agreeH">
+    <div class="qbar" id="qbar" hidden>
+      <p><span data-icon="clock"></span><span id="qText"></span></p>
+      <button class="btn small" type="button" id="qOpen"><span data-t="tk.qopen">Type them now</span></button>
+    </div>
+    <div class="tray"><div class="plate kplate">
+      <h2 id="agreeH" data-t="tk.agreeh">Before you start</h2>
+      <div class="terms">
+        <div><span data-icon="wave"></span><h3 data-t="tk.t1h"></h3><p data-t="tk.t1"></p></div>
+        <div><span data-icon="edit"></span><h3 data-t="tk.t2h"></h3><p data-t="tk.t2"></p></div>
+        <div><span data-icon="shield"></span><h3 data-t="tk.t3h"></h3><p data-t="tk.t3"></p></div>
+        <div><span data-icon="users"></span><h3 data-t="tk.t4h"></h3><p data-t="tk.t4"></p></div>
+      </div>
+      <p class="private"><span data-icon="lock"></span><span data-t="tk.private"></span></p>
+      <form class="agree" id="agreeForm" novalidate>
+        <div class="who">
+          <label class="field"><span data-t="tk.name">Your name</span>
+            <input class="input" id="name" type="text" autocomplete="off" spellcheck="false" dir="auto" required></label>
+          <label class="field"><span data-t="tk.student">Student ID</span>
+            <input class="input num" id="student" type="text" autocomplete="off" spellcheck="false" dir="ltr" required></label>
+        </div>
+        <label class="check"><input type="checkbox" id="agree"><i aria-hidden="true"></i><span data-t="tk.agree"></span></label>
+        <label class="check"><input type="checkbox" id="fresh"><i aria-hidden="true"></i><span data-t="tk.fresh"></span></label>
+        <button class="btn accent" id="begin" type="submit" disabled><span data-t="tk.begin">Start</span><span class="ico"><span data-icon="arrow"></span></span></button>
+      </form>
+    </div></div>
+  </section>
+
+  <!-- 2. Talking: record a clip, keep it, then type what was said -->
+  <section class="kstep" id="sTalk" hidden aria-labelledby="talkH">
+    <div class="tray"><div class="plate kplate reading">
+      <div class="khead">
+        <p class="count num" id="talkH"></p>
+        <button class="textbtn" type="button" data-end data-t="tk.notyou"></button>
+      </div>
+      <div class="recbox" id="recBox">
+        <div class="idea"><span class="ideah" data-t="tk.ideah">Need an idea?</span><p class="prompt" id="idea" dir="rtl" lang="ar"></p><button class="textbtn" type="button" id="nextIdea" data-t="tk.another">Another idea</button></div>
+        <div class="krec">
+          <div class="stage small" id="stage" data-state="idle">
+            <div class="halo" aria-hidden="true"></div>
+            <canvas id="ring" aria-hidden="true"></canvas>
+            <button class="orb" id="rec" type="button"><span class="paint" id="orbPaint" aria-hidden="true"></span><span class="glyph" id="glyph"></span></button>
+          </div>
+          <div class="readout">
+            <div class="timer" aria-hidden="true"><strong id="secs">0:00</strong><span id="of"></span></div>
+            <p class="state" role="status"><i></i><span id="stateText"></span></p>
+            <p class="hint" id="recHint"></p>
+          </div>
+        </div>
+        <div class="take" id="take" hidden>
+          <div id="takePlayer"></div>
+          <div class="kacts">
+            <button class="btn soft" type="button" id="again"><span data-t="tk.again">Record again</span></button>
+            <button class="btn accent" type="button" id="keep"><span data-t="tk.keep">Submit recording</span><span class="ico"><span data-icon="check"></span></span></button>
+          </div>
+          <p class="hint kbd-hint" data-t-html="tk.keyhint"></p>
+        </div>
+      </div>
+      <!-- The transcript box. It moves to the queue step and back. -->
+      <div id="tSlotTalk">
+        <div class="tbox" id="tbox" hidden>
+          <div class="tbox-head">
+            <h3><span data-t="tk.typeh">Type what was said</span> <span class="chip navy num" id="tClip"></span></h3>
+            <span class="chip" id="tState"></span>
+          </div>
+          <div id="tPlayer"></div>
+          <ul class="trules">
+            <li data-t="tk.r1"></li><li data-t-html="tk.r2"></li><li data-t="tk.r3"></li><li data-t-html="tk.r4"></li>
+          </ul>
+          <label class="visually-hidden" for="tText" data-t="tk.typeh">Type what was said</label>
+          <textarea class="input transcript" id="tText" dir="rtl" rows="3" spellcheck="false"></textarea>
+          <p class="tflag" id="tFlag" aria-live="polite"></p>
+          <div class="kacts">
+            <div class="tside">
+              <button class="textbtn" type="button" id="tLater"></button>
+              <button class="textbtn" type="button" id="tBad" data-t="tk.bad">Can't make it out</button>
+            </div>
+            <button class="btn accent" type="button" id="tSave" disabled><span data-t="tk.save">Submit transcript</span><span class="ico"><span data-icon="check"></span></span></button>
+          </div>
+          <p class="hint kbd-hint" data-t-html="tk.savehint"></p>
+          <div class="exbox" id="exBox" hidden>
+            <p class="hint" data-t="tk.exhint"></p>
+            <div class="reasons" id="reasons"></div>
+            <label class="field"><span data-t="tk.reason">Reason</span>
+              <input class="input" id="exReason" type="text" autocomplete="off" dir="auto"></label>
+            <div class="kacts">
+              <button class="btn soft small" type="button" id="exCancel" data-t="tk.cancel">Cancel</button>
+              <button class="btn small" type="button" id="exOk" disabled data-t="tk.exok">Exclude this clip</button>
+            </div>
+          </div>
+        </div>
+      </div>
+      <ol class="tclips" id="clips" aria-label="Recordings"></ol>
+      <div class="kacts kfoot">
+        <p class="tally num" id="tally"></p>
+        <button class="btn" type="button" id="finishBtn"><span data-t="tk.finish">Finish</span><span class="ico"><span data-icon="check"></span></span></button>
+      </div>
+    </div></div>
+  </section>
+
+  <!-- The queue: clips from any session that still wait for a transcript -->
+  <section class="kstep" id="sQueue" hidden aria-labelledby="queueH">
+    <div class="tray"><div class="plate kplate reading">
+      <div class="khead">
+        <h2 id="queueH" data-t="tk.queueh">Waiting for a transcript</h2>
+        <button class="textbtn" type="button" id="qBack" data-t="tk.qback">Back to the first step</button>
+      </div>
+      <p class="count num" id="qCount"></p>
+      <div id="tSlotQueue"></div>
+    </div></div>
+  </section>
+
+  <!-- 3. Done -->
+  <section class="kstep" id="sDone" hidden aria-labelledby="doneH">
+    <div class="tray"><div class="plate kplate done">
+      <span class="badge" data-icon="check"></span>
+      <h2 id="doneH" data-t-html="tk.doneh">That's everything. <em>Thank you.</em></h2>
+      <p class="lede" id="doneText"></p>
+      <p class="hint" id="donePending" hidden></p>
+      <p class="kcode"><span data-t="tk.code"></span> <strong class="num" id="doneCode"></strong></p>
+      <button class="btn accent" type="button" id="nextPerson"><span data-t="tk.next">Next person</span><span class="ico"><span data-icon="users"></span></span></button>
+    </div></div>
+  </section>
+
+</main>
+
+<script src="/static/shell.js"></script>
+<script src="/static/talk.js"></script>
+</body>
+</html>

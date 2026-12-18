@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ebedf4">
+<title>ECHO</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 28'%3E%3Crect width='28' height='28' rx='9' fill='%230f1a3d'/%3E%3Cpath d='M7.5 12.5v3M10.75 9.5v9M14 6.5v15M17.25 10v8M20.5 12.5v3' stroke='%23f3f5fb' stroke-width='2.2' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="/static/app.css">
+<script src="/static/i18n.js"></script>
+</head>
+<body>
+<header class="topnav" id="top"></header>
+
+<main class="page" id="main" hidden>
+  <section class="hero" id="hero" aria-labelledby="hello">
+    <p class="date" data-rise><span data-icon="calendar"></span><span id="today"></span></p>
+    <h1 id="hello" data-rise style="--d:1"></h1>
+    <div class="stage" id="stage" data-state="idle" data-rise style="--d:2">
+      <div class="halo" aria-hidden="true"></div>
+      <canvas id="ring" aria-hidden="true"></canvas>
+      <button class="orb" id="rec" type="button"><span class="paint" id="orbPaint" aria-hidden="true"></span><span class="glyph" id="glyph"></span></button>
+    </div>
+    <div class="readout" data-rise style="--d:3">
+      <div class="timer" aria-hidden="true"><strong id="secs">0.0</strong><span id="of"></span></div>
+      <p class="state" role="status"><i></i><span id="stateText"></span></p>
+      <p class="hint kbd-hint" id="kbdHint"></p>
+      <p class="hint touch-hint" id="touchHint"></p>
+    </div>
+    <p class="notice" id="notice" hidden></p>
+    <div class="clipbox" id="clipbox" data-rise style="--d:4" hidden>
+      <p class="hint" data-t="r.cliplede">No microphone? Transcribe a clip instead.</p>
+      <div class="cliprow">
+        <label class="visually-hidden" for="clipPick" data-t="r.cliplabel">Clip</label>
+        <select class="input" id="clipPick"></select>
+        <button class="btn soft" id="clipGo" type="button" data-t="r.clipgo">Transcribe clip</button>
+        <label class="btn soft" for="clipFile"><span data-t="r.clipfile">Choose audio file</span></label>
+        <input class="visually-hidden" id="clipFile" type="file" accept="audio/*,.wav,.mp3,.ogg,.m4a,.flac,.webm">
+      </div>
+    </div>
+  </section>
+
+  <section class="draft" id="draft" hidden aria-labelledby="draftTitle">
+    <div class="tray"><div class="plate">
+      <div class="head">
+        <div><h2 id="draftTitle" data-t-html="r.check">Check the words.</h2><p class="lede" data-t="r.checklede"></p></div>
+        <div class="chips" id="draftChips"></div>
+      </div>
+      <div id="draftMood"></div>
+      <div id="draftPlayer"></div>
+      <div class="stream transcript" id="stream" dir="rtl" aria-hidden="true" hidden></div>
+      <label class="visually-hidden" for="draftText" data-t="r.textlabel">Transcript</label>
+      <textarea id="draftText" class="input transcript" dir="rtl" rows="3"></textarea>
+      <div class="acts">
+        <button class="btn accent" id="save" type="button"><span data-t="r.save">Save entry</span><span class="ico"><span data-icon="check"></span></span></button>
+        <button class="btn soft" id="discard" type="button" data-t="r.discard">Discard</button>
+        <span class="hint kbd-hint" data-t-html="r.savehint"></span>
+      </div>
+    </div></div>
+  </section>
+
+  <section class="overview" aria-labelledby="ovTitle">
+    <div class="head" data-rise>
+      <h2 id="ovTitle" data-t-html="r.yours">Your diary, so far.</h2>
+      <a class="link" href="/journal"><span data-t="r.all">Open the journal</span><span data-icon="arrow"></span></a>
+    </div>
+    <div class="bento">
+      <div class="stat big" data-rise style="--d:1">
+        <span class="label"><span data-icon="flame"></span><span data-t="r.streak">Days in a row</span></span>
+        <div><strong id="nStreak">0</strong><small id="streakNote"></small></div>
+      </div>
+      <div class="stat a" data-rise style="--d:2">
+        <span class="label"><span data-icon="stack"></span><span data-t="r.entries">Entries</span></span>
+        <div><strong id="nEntries">0</strong><small id="weekNote"></small></div>
+      </div>
+      <div class="stat b" data-rise style="--d:3">
+        <span class="label"><span data-icon="clock"></span><span data-t="r.minutes">Minutes spoken</span></span>
+        <div><strong id="nMinutes">0</strong><small id="avgNote"></small></div>
+      </div>
+      <div class="recent" data-rise style="--d:2">
+        <div class="rhead"><h3 data-t="r.recent">Recent entries</h3></div>
+        <div class="rows" id="recent"></div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<nav class="bottomnav" id="bottom"></nav>
+<script src="/static/shell.js"></script>
+<script src="/static/record.js"></script>
+</body>
+</html>

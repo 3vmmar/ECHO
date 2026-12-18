@@ -152,3 +152,6 @@ def test_extra_sources_are_training_only_and_opt_in(data):
     rows[3] = clip("T01", "test", "T01_0001")
     write_csv(root / "manifests" / "diary_manifest.csv", MANIFEST, rows)
     assert any("tts speaker T01 must be diary training data only" in p for p in corpus.check())
+    rows[3] = clip("F01", "val", "F01_0001")
+    write_csv(root / "manifests" / "diary_manifest.csv", MANIFEST, rows)
+    assert any("free speaker F01 must be diary training data only" in p for p in corpus.check())

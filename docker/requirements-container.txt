@@ -1,0 +1,22 @@
+# Runtime dependencies of the graded container (CPU). torch is installed first from the CPU index.
+# Versions match logs/env_info.json and the laptop environment; training-only and notebook
+# packages (bitsandbytes, datasets, pytest, notebook) are left out.
+transformers==5.8.0
+tokenizers==0.22.2
+safetensors==0.7.0
+huggingface_hub==1.33.0
+peft==0.21.2
+accelerate==1.15.0
+numpy==2.2.3
+librosa==1.0.0
+soundfile==0.12.1
+scipy==1.18.1
+scikit-learn==1.8.0
+joblib==1.5.3
+pandas==2.2.3
+flask==2.0.2
+werkzeug==2.0.2
+jinja2==3.1.6
+itsdangerous==2.2.0
+click==8.5.1
+markupsafe==3.0.3

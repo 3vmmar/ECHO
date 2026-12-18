@@ -1,48 +1,36 @@
 # Run order
 
-The whole experiment runs from the notebooks: open each one in order and use **Run all**. A notebook skips steps that are already done, so it can be stopped and started again. Set the working folder to `C:\ECHO` or `C:\ECHO\notebooks`; data is read from `C:\ECHO_DATA`.
+Open the notebooks from `C:\ECHO` or `C:\ECHO\notebooks`. The default data folder is `C:\ECHO_DATA`. For a review, keep the original freezes and evaluation tables in place. Without these files, the ASR notebooks can launch training or inference.
 
-Rules that hold throughout:
+## Review the archived results
 
-- Test programmes are read only in notebook 04, after the freeze. `echo.corpus` refuses the test partition before that.
-- Predictions, runs, `configs/split.json`, `configs/split_public.json`, the freeze and the final evaluation are never overwritten.
+1. Start with 00 and 01 for the corpus and scoring checks. In 02, leave `RUN_PILOT_INFERENCE = False` to review available pilot outputs.
+2. Open 03 for the ten original training configurations and the saved model choices. In 04, review `results/tables/final_evaluation.json`. Leave `SHOW_TRANSCRIPTS = False` for a presentation.
+3. Open 07 for the follow-up comparison in `results/tables/addendum_evaluation.json`. It includes seven more training configurations. Neither selection includes round 3. Some diagnostics require private audio manifests or saved predictions. A saved aggregate alone cannot reproduce these diagnostics.
+4. In 05, leave all experiment switches off to inspect the saved vocal-style evaluation. The original run used a modified working tree. A later review cannot establish a clean historical freeze.
+5. In 06, leave `CREATE_NEW_PLAN = False`. The first pair completed 20 corrections on ten validation clips. The anonymous summary is in `results/tables/usability_evaluation.json`. See [the study kit](usability_study/README.md).
+6. Use the [local deliverables](../deliverables/) for the five-minute presentation, five-minute demonstration and ten-minute discussion.
 
-## Already done
+## New experiments only
 
-- [x] Project recordings registered: S02 (natural speech), R01 and R02 (read speech)
-- [x] MGB-3 downloaded, cleaned and split by programme (`01b_make_public_split.py`, `03f_import_public.py`)
-- [x] Corpus check passes (`python scripts/04_check_corpus.py`)
+Keep historical data, predictions, run summaries, freezes and evaluations intact. Use a separate experimental workspace and data directory. Training requires the original input data, model cache and GPU. Clear private notebook outputs before sharing.
 
-## 1. Notebooks 00 to 02
+- **Pilot.** Enable `RUN_PILOT_INFERENCE` in 02 for new pilot predictions.
+- **ASR.** In 03, complete validation and selection before freezing with a clean code commit. Record the freeze before running 04 once. The addendum in 07 has its own validation, freeze and one-time test, using the original decoding rules. Both evaluation rounds use the same held-out programmes.
+- **Vocal style.** In 05, enable `PREPARE_INPUTS` and then `RUN_SELECTION` for their respective stages. Listen to the Egyptian recordings and check the manifest before setting `EGYPTIAN_CLIPS_REVIEWED = True` and entering its displayed digest in `REVIEWED_MANIFEST_HASH`. Use `REQUEST_FREEZE` only after review and `RUN_TEST` only after the freeze.
+- **Usability.** Set `CREATE_NEW_PLAN = True` only for a new study with no earlier study files. Collect consent before each session.
 
-- [ ] `00_corpus_overview`, `01_scoring_tools`, `02_pilot`: minutes each
+## 7. Round 3: speech collected with the app
 
-## 2. Notebook 03: baselines, training, selection, freeze
+This is a separate protocol. The report and presentation make no round 3 performance claim.
 
-- [ ] Run all. Validation baselines A, B, A-M, then the 10 LoRA and QLoRA runs in the fixed order, then selection. Many hours; leave it running.
-- [ ] Before the freeze, commit the code (`src`, `scripts`, `configs`, `app`, `tests`). If the code is not committed, the freeze step stops with a message; commit and run the last cell again.
-- [ ] After the freeze, commit `configs/frozen.json`.
+New speakers either write a few lines about their day and read them aloud, one sentence per clip (`/collect`, read speech, R##), or talk freely while the person running the session types each clip's transcript from the audio (`/talk`, free speech, F##). See the 2026-12-07 and 2026-12-10 round-3 entries in `docs/decisions.md`.
 
-## 3. Notebook 04: final evaluation, once
-
-- [ ] Run all. Test predictions for every system, then `results/tables/final_evaluation.json`, tables and figures in `results/figures/`.
-
-## 4. Notebook 07: addendum (B2 and Whisper Large-v3 Turbo)
-
-Systems added after the freeze (`configs/protocol_addendum.json`). The frozen results are not changed.
-
-- [ ] Run all up to the freeze: validation predictions for the B2 candidates and A-T, then the Turbo LoRA and QLoRA runs.
-- [ ] Commit the code; the addendum freeze (`08b_freeze_addendum.py`) needs a committed state. Then commit `configs/frozen_addendum.json`.
-- [ ] Run the test section once: `results/tables/addendum_evaluation.json`.
-
-## 5. Notebooks 05 and 06
-
-- [ ] `05_vocal_style_classifier`: imports RAVDESS and CREMA-D once, cuts the Egyptian recordings in `C:/ECHO_DATA/raw/emotion/<speaker>/`, selects on English validation speakers, then (after listening to the Egyptian clips and committing) freezes and tests once. The Whisper features run on the GPU, so run it when no ASR training is using the GPU.
-- [ ] `06_usability_study`: needs participants and the app (`python app/app.py --system C --adapter <frozen adapter dir>`).
-
-## 6. Report and presentation
-
-Written after the results, from `results/tables/` and `results/figures/`.
+- [ ] Collect: `python app/app.py`, then open `http://127.0.0.1:5000/collect` or `http://127.0.0.1:5000/talk` on the same laptop (the browser allows the microphone only on this address). One person at a time; **Next person** starts the next one. Each speaker gets the next R## or F## and a folder `C:\ECHO_DATA\collect\R##\` or `C:\ECHO_DATA\talk\F##\`.
+- [ ] On `/talk`, a recording can take up to 3 minutes and is cut at its pauses into clips of 5 to 20 seconds. The speaker talks without reading, about something they did not write on `/collect`. Type each clip's transcript right after the recording is submitted, or press **Type the rest later**; clips still waiting appear on the first step under **Type them now**.
+- [ ] Each evening: `python scripts/03i_collected.py` lists the sessions. For read speech, `python scripts/03i_collected.py --check all` decodes them with C-T and writes `R##_check.csv`; listen to the flagged clips and correct `R##_transcription_sheet.csv` (or empty the text and give the reason in notes). Free speech is not decoded: listen to its clips with a CHECK note and correct `F##_transcription_sheet.csv` once no clip of that session waits for a transcript. Then `python scripts/03i_collected.py --register all --annotator <initials> --listened` and `python scripts/04_check_corpus.py`.
+- [ ] After the last collection day: stop the app (it keeps C-T on the GPU), commit the code, then `python scripts/07_train_lora.py t_r16_all_collected`. Compare its `full_val_wer` in `logs/runs/t_r16_all_collected.json` with C-T's 32.50%.
+- [ ] Only if validation WER is lower, document a separate C-T3 freeze and one-time evaluation procedure before accessing test data.
 
 ## Adding data later
 

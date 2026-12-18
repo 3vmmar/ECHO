@@ -4,8 +4,8 @@ Takes a clip folder made by 03_convert_audio.py whose transcription sheet is
 filled in, copies the clips to ECHO_DATA/clips/<speaker>/<speaker>_NNNN.wav and
 appends one row per clip to manifests/diary_manifest.csv and one first-pass row
 to manifests/transcripts.csv. The partition comes from configs/split.json, is
-"pilot" for pilot IDs (P01, P02, ...) and "train" for read-speech (R01, ...)
-and TTS (T01, ...) IDs. These never get a corpus ID.
+"pilot" for pilot IDs (P01, P02, ...) and "train" for read-speech (R01, ...),
+free-speech (F01, ...) and TTS (T01, ...) IDs. These never get a corpus ID.
 
 Clips whose text is empty are registered as excluded with the reason in the
 sheet's notes column (or "no transcript"). Stops without changing anything if
@@ -40,13 +40,13 @@ folder, speaker = Path(args.folder), args.speaker
 prefix = folder.name
 if re.fullmatch(r"P\d\d", speaker):
     partition = "pilot"
-elif re.fullmatch(r"[RT]\d\d", speaker):
+elif re.fullmatch(r"[RFT]\d\d", speaker):
     partition = "train"
 else:
     partition = corpus.split().get(speaker)
     if partition is None:
         sys.exit(f"STOP: {speaker} is not in configs/split.json and is not a pilot "
-                 f"(P01, ...), read-speech (R01, ...) or TTS (T01, ...) ID.")
+                 f"(P01, ...), read-speech (R01, ...), free-speech (F01, ...) or TTS (T01, ...) ID.")
 
 segments = list(csv.DictReader(open(folder / f"{prefix}_segments.csv", encoding="utf-8")))
 sheet = {r["clip_id"]: r for r in csv.DictReader(open(folder / f"{prefix}_transcription_sheet.csv",

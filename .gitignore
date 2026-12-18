@@ -34,3 +34,11 @@ predictions/
 .idea/
 Thumbs.db
 .DS_Store
+
+# Container build context (docker/prepare_context.py); holds model weights and clips
+build/
+
+# Personal outreach and internal team prep, not part of the submission
+deliverables/linkedin/
+deliverables/ECHO-LinkedIn-Post.zip
+deliverables/ECHO-Team-Guide-AR.pdf

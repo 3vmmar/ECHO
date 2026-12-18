@@ -22,7 +22,7 @@ seed, quantization and extra data sources) is a JSON file in configs/lora/.
   weights are trained. Needs the bitsandbytes package.
 - "extra_sources": training-only data added to the default training sources
   (natural speech and public programmes), from echo.corpus.EXTRA_SOURCES
-  ("read", "tts"). Empty by default.
+  ("read", "free", "tts"). Empty by default.
 
 Early stopping and model selection use validation speakers only; the test partition is never passed in. Validation
 decoding uses the fixed protocol settings. Logging through echo.records is

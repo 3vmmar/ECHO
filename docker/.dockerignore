@@ -1,0 +1,7 @@
+# The context is already an allowlist (docker/prepare_context.py); this keeps stray files out.
+.git
+**/__pycache__
+**/*.pyc
+**/.ipynb_checkpoints
+.env
+ghcr_token*

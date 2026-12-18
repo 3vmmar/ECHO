@@ -1,0 +1,37 @@
+{
+ "partition": "val",
+ "testers": 2,
+ "paired_clips": 10,
+ "corrections": 20,
+ "systems": {
+  "A": {
+   "items": 10,
+   "audio_seconds": 244.992,
+   "edit_seconds": 1716.7455,
+   "sec_per_audio_min": 420.4412,
+   "replays": 105,
+   "replays_per_item": 10.5,
+   "word_edits": 311,
+   "final_words": 573,
+   "word_edits_per_final_word": 0.5428
+  },
+  "C": {
+   "items": 10,
+   "audio_seconds": 244.992,
+   "edit_seconds": 1638.7462,
+   "sec_per_audio_min": 401.3387,
+   "replays": 75,
+   "replays_per_item": 7.5,
+   "word_edits": 155,
+   "final_words": 595,
+   "word_edits_per_final_word": 0.2605
+  }
+ },
+ "tasks_unaided": {
+  "edit": 2,
+  "save": 2,
+  "replay": 2,
+  "delete": 0
+ },
+ "interpretation": "Formative only. Total correction seconds per audio minute. Whitespace-token edit distance from draft to participant text measures editing burden, not transcription accuracy. Task counts reflect facilitator ticks only."
+}

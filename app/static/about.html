@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ebedf4">
+<title>ECHO: Egyptian Arabic, written down</title>
+<meta name="description" content="Whisper adapted to Egyptian Arabic, a private voice diary, and a study with frozen results.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 28'%3E%3Crect width='28' height='28' rx='9' fill='%230f1a3d'/%3E%3Cpath d='M7.5 12.5v3M10.75 9.5v9M14 6.5v15M17.25 10v8M20.5 12.5v3' stroke='%23f3f5fb' stroke-width='2.2' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="/static/app.css">
+<link rel="stylesheet" href="/static/about.css">
+<script src="/static/i18n.js"></script>
+</head>
+<body>
+<header class="topnav" id="top"></header>
+
+<main class="about" id="main" hidden>
+
+  <!-- The claim, with its evidence: the adapter's effect on each model, on unseen programmes. -->
+  <section class="ahero" aria-labelledby="heroH">
+    <div class="ahero-copy">
+      <p class="eyebrow" data-rise><span class="pulse" aria-hidden="true"></span><span data-t="hero.eyebrow">Speech recognition for Egyptian Arabic</span></p>
+      <h1 id="heroH" data-rise style="--d:1"><span data-t="hero.l1">Egyptian Arabic,</span> <em data-t="hero.l2">written down.</em></h1>
+      <p class="standfirst" data-rise style="--d:2" data-t="hero.standfirst"></p>
+      <div class="acts" data-rise style="--d:3">
+        <a class="btn accent" href="#listen"><span data-t="hero.cta">Hear the difference</span><span class="ico"><span data-icon="play"></span></span></a>
+        <a class="btn ghost" href="#results" data-t="hero.cta2">Every system</a>
+      </div>
+    </div>
+    <figure class="tray drop" data-rise style="--d:2" aria-labelledby="dropH">
+      <div class="plate">
+        <figcaption>
+          <h2 id="dropH" data-t="drop.h">Words wrong, before and after our adapter</h2>
+          <p class="note" id="dropNote"></p>
+        </figcaption>
+        <div class="droprows" id="dropRows"></div>
+        <div class="legend" aria-hidden="true"><span class="k ghost" data-t="drop.before">As published</span><span class="k solid" data-t="drop.after">With our LoRA adapter</span></div>
+      </div>
+    </figure>
+  </section>
+
+  <!-- The problem -->
+  <section class="problem" aria-labelledby="problemH">
+    <h2 id="problemH" class="slogan" data-rise><span data-t="intro.s1">Heard,</span> <em data-t="intro.s2">not understood.</em></h2>
+    <div class="problem-body">
+      <p class="lede" data-rise style="--d:1" data-fill-t="intro.text"></p>
+      <figure class="tray mixed" data-rise style="--d:2" aria-labelledby="mixedH">
+        <div class="plate">
+          <figcaption><h3 id="mixedH" data-t="mixed.h">English inside Arabic</h3><p class="note" data-fill-t="mixed.note"></p></figcaption>
+          <div class="mixrows" id="mixRows"></div>
+        </div>
+      </figure>
+    </div>
+  </section>
+
+  <!-- Every system -->
+  <section class="results" id="results" aria-labelledby="resultsH">
+    <header class="shead" data-rise>
+      <p class="kicker" data-t="results.kicker">Results</p>
+      <h2 id="resultsH"><span data-t="results.h1">Every system,</span> <em data-t="results.h2">one test.</em></h2>
+      <p class="lede" data-fill-t="results.lede"></p>
+    </header>
+    <div class="tray" data-rise style="--d:1"><div class="plate board-plate">
+      <div class="board" id="board" role="list"></div>
+      <p class="note" data-fill-t="results.note"></p>
+    </div></div>
+  </section>
+
+  <!-- Programme by programme -->
+  <section class="programmes" aria-labelledby="progH">
+    <header class="shead" data-rise>
+      <p class="kicker" data-t="prog.kicker">Programme by programme</p>
+      <h2 id="progH" data-fill-t="prog.h" data-html></h2>
+      <p class="lede" data-fill-t="prog.lede"></p>
+    </header>
+    <figure class="tray" data-rise style="--d:1"><div class="plate prog-plate">
+      <div class="legend" id="progLegend"></div>
+      <div class="dumbbell" id="dumbbell" role="img"></div>
+      <div class="axis" id="progAxis" aria-hidden="true"></div>
+    </div></figure>
+  </section>
+
+  <!-- Listening -->
+  <section class="listen" id="listen" aria-labelledby="listenH">
+    <header class="shead" data-rise>
+      <p class="kicker" data-t="listen.kicker">Listen</p>
+      <h2 id="listenH"><span data-t="listen.h1">Hear</span> <em data-t="listen.h2">the difference.</em></h2>
+      <p class="lede" data-t="listen.lede"></p>
+    </header>
+    <div class="chooser" id="chooser" role="group" data-rise style="--d:1"></div>
+    <div class="exchange" data-rise style="--d:2">
+      <article class="tray said"><div class="plate">
+        <p class="who"><span class="tag navy" data-t="listen.reftag">What was said</span><span class="note" data-t="listen.ref">Transcribed by a person</span></p>
+        <div id="clipPlayer"></div>
+        <p class="ar" dir="rtl" lang="ar" id="refText"></p>
+      </div></article>
+      <article class="tray heard a"><div class="plate">
+        <p class="who"><span class="tag" data-t="listen.atag">Whisper Small, as published</span><span class="score num" id="werA"></span></p>
+        <p class="ar" dir="rtl" lang="ar" id="draftA"></p>
+      </div></article>
+      <article class="tray heard c"><div class="plate">
+        <p class="who"><span class="tag blend" id="cTag"></span><span class="score num" id="werC"></span></p>
+        <p class="ar" dir="rtl" lang="ar" id="draftC"></p>
+      </div></article>
+    </div>
+    <p class="note fine" data-t="listen.fine"></p>
+  </section>
+
+  <!-- Method -->
+  <section class="method" id="method" aria-labelledby="methodH">
+    <header class="shead" data-rise>
+      <p class="kicker" data-t="method.kicker">Method</p>
+      <h2 id="methodH"><span data-t="method.h1">Everything fixed</span> <em data-t="method.h2">before the test ran.</em></h2>
+    </header>
+    <div class="method-grid">
+      <div class="tray" data-rise style="--d:1"><div class="plate protocol" id="protocol"></div></div>
+      <figure class="tray" data-rise style="--d:2" aria-labelledby="curveH"><div class="plate curve-plate">
+        <figcaption><h3 id="curveH" data-t="curve.h">Learning, on validation only</h3><p class="note" data-fill-t="curve.note"></p></figcaption>
+        <div class="legend" id="curveLegend"></div>
+        <div class="curve" id="curve" role="img"></div>
+      </div></figure>
+    </div>
+  </section>
+
+  <!-- The diary -->
+  <section class="diary" id="diary" aria-labelledby="diaryH">
+    <header class="shead" data-rise>
+      <p class="kicker" data-t="diary.kicker">The diary</p>
+      <h2 id="diaryH"><span data-t="diary.h1">A diary that</span> <em data-t="diary.h2">stays here.</em></h2>
+    </header>
+    <div class="diary-grid">
+      <div class="entry-wrap" data-rise style="--d:1">
+        <article class="tray example" id="entry" aria-live="polite"><div class="plate">
+          <p class="meta"><span class="tag" data-t="entry.example">Example entry</span><span class="num" id="entryLen"></span></p>
+          <div class="wave" aria-hidden="true" id="wave"></div>
+          <p class="ar" dir="rtl" lang="ar" id="entryText">الأتوبيس وصل بدري النهارده الصبح</p>
+          <p class="orig" id="entryOrig" hidden><span data-t="entry.orig">Original transcript</span> <span dir="rtl" lang="ar">الاتوبيس وصل بدري النهارده <mark>صبح</mark></span></p>
+          <p class="style"><span data-t="entry.style">Expressed vocal style</span> <span class="chip sky" id="entryStyle"></span></p>
+          <p class="gone" id="entryGone" hidden data-t="entry.gone"></p>
+        </div></article>
+      </div>
+      <div class="features">
+        <div class="feature tray" data-rise style="--d:1"><div class="plate">
+          <span class="fic" data-icon="record"></span><h3 data-t="diary.b1"></h3><p data-t="diary.p1"></p>
+          <label class="control"><span data-t="diary.c1">Length</span><input type="range" min="5" max="20" step="0.5" value="12" id="lenRange"></label>
+        </div></div>
+        <div class="feature tray" data-rise style="--d:2"><div class="plate">
+          <span class="fic" data-icon="edit"></span><h3 data-t="diary.b2"></h3><p data-t="diary.p2"></p>
+          <label class="check"><input type="checkbox" id="origToggle"><i aria-hidden="true"></i><span data-t="diary.c2"></span></label>
+        </div></div>
+        <div class="feature tray" data-rise style="--d:3"><div class="plate">
+          <span class="fic" data-icon="wave"></span><h3 data-t="diary.b3"></h3><p data-fill-t="diary.p3"></p>
+          <div class="seg" role="radiogroup" id="styleSeg"></div>
+        </div></div>
+        <div class="feature tray" data-rise style="--d:4"><div class="plate">
+          <span class="fic" data-icon="trash"></span><h3 data-t="diary.b4"></h3><p data-t="diary.p4"></p>
+          <button class="btn soft small" type="button" id="delBtn" data-t="diary.c4"></button>
+        </div></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Close -->
+  <section class="close" aria-labelledby="closeH" data-rise>
+    <div class="close-card">
+      <h2 id="closeH"><span data-t="close.l1">Now correct</span> <em data-t="close.l2">it yourself.</em></h2>
+      <p data-t="close.p"></p>
+      <div class="acts">
+        <a class="btn accent" href="/study"><span data-t="close.cta">Start the study</span><span class="ico"><span data-icon="arrow"></span></span></a>
+        <a class="btn on-navy" href="/" data-t="diary.open">Open the diary</a>
+      </div>
+    </div>
+  </section>
+
+  <footer class="afoot">
+    <p><span data-t="foot.course">DSAI 456 course project</span> · <span data-t="foot.local">Runs on this computer only</span></p>
+    <p class="credits"><span data-t="foot.mgb"></span> · <span data-t="foot.ravdess"></span> · <span data-t="foot.cremad"></span></p>
+    <p data-t="foot.legal"></p>
+  </footer>
+</main>
+<nav class="bottomnav" id="bottom"></nav>
+
+<script src="/static/shell.js"></script>
+<script src="/static/about.js"></script>
+</body>
+</html>

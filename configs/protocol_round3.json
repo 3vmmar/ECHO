@@ -1,0 +1,15 @@
+{
+  "round": 3,
+  "added": "2026-12-07",
+  "reason": "More speech from new speakers, collected with the app: read speech from the /collect page and free speech from the /talk page; see docs/decisions.md, 2026-12-07.",
+  "baseline": {
+    "system": "C-T",
+    "run": "t_r16_all",
+    "full_val_wer": 0.3249680414451995
+  },
+  "candidate_system": "C-T3",
+  "search_space": [
+    "t_r16_all_collected"
+  ],
+  "rule": "C-T3 exists only if its run's full validation WER is below the baseline's; it is then frozen in its own file and tested once."
+}

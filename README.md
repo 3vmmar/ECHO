@@ -17,7 +17,7 @@ The proposal planned a 24-speaker natural-speech diary corpus for training, vali
 | System | Model | Training |
 |---|---|---|
 | A | [`openai/whisper-small`](https://huggingface.co/openai/whisper-small) | None |
-| B | [`MAdel121/whisper-small-egyptian-arabic`](https://huggingface.co/MAdel121/whisper-small-egyptian-arabic) | None, evaluated as published (full fine-tune on public Egyptian data) |
+| B | [`MAdel121/whisper-small-egyptian-arabic`](https://huggingface.co/MAdel121/whisper-small-egyptian-arabic) | Published weights duplicate A. Retained for the frozen comparison |
 | C | `openai/whisper-small` + LoRA | Training partition |
 | C-Q | `openai/whisper-small` + QLoRA (4-bit base) | Training partition (added) |
 | A-M | [`openai/whisper-medium`](https://huggingface.co/openai/whisper-medium) | None (added) |
@@ -52,12 +52,12 @@ The settings are defined in [`configs/protocol.json`](configs/protocol.json).
 ## Evaluation protocol
 
 - One versioned scoring function is applied identically to the references and to every system. It is frozen before any test run.
-- The primary score is pooled strict WER. CER is reported as well. A relaxed WER (word-final Ta Marbuta/Ha folding and a reviewed list of alternative spellings) is a sensitivity check only.
-- The test programmes are used only for the final evaluation. Test audio, references and predictions are never used to choose a model, change normalization rules or change decoding; `echo.corpus` refuses to read the test partition until `configs/frozen.json` exists.
+- The primary score is pooled strict WER. CER is reported as well. A relaxed WER (word-final Ta Marbuta/Ha folding and an optional spelling table that contained only the header at freeze) is a sensitivity check only.
+- The test programmes are used only for the final evaluation. The evaluation selects adapters on validation. The team chose the C-T app default after seeing the follow-up test results. Before the initial freeze, `echo.corpus` refuses to read the test partition until `configs/frozen.json` exists.
 - LoRA and QLoRA settings (rank, adapted layers, learning rate, training length) are chosen on validation only, then frozen. Every run is logged, including failures.
 - Uncertainty is reported as paired WER differences with 95% percentile intervals from 2,000 bootstrap resamples of whole test programmes.
 
-**Success target.** At least a 10% relative reduction in pooled strict WER for C versus A, improvement on at least 5/6 of the test programmes (10 of 12; the proposal's 5 of 6 speakers, same share), and a positive reduction under relaxed scoring. This is a target, not a prediction, and all outcomes will be reported.
+**Success target.** At least a 10% relative reduction in pooled strict WER for C versus A, improvement on at least 5/6 of the test programmes (10 of 12; the proposal's 5 of 6 speakers, same share), and a positive reduction under relaxed scoring. C met all three criteria, reducing strict WER from 74.73% to 43.18% and improving on 11 of 12 programmes.
 
 ## Data
 
@@ -71,7 +71,7 @@ The settings are defined in [`configs/protocol.json`](configs/protocol.json).
 
 - **MGB-3** ([Hugging Face mirror](https://huggingface.co/datasets/MightyStudent/Egyptian-ASR-MGB-3), revision `278ac692`) is Egyptian broadcast speech from about 80 YouTube programmes in seven genres, transcribed by hand. It has no speaker labels, so whole programmes are the unit (IDs `M` + programme number, for example `M25` = cooking 25). `scripts/01b_make_public_split.py` splits each genre into contiguous blocks of programmes (seed 42), so every genre is in every partition and consecutive episodes of a show stay together. The split is fixed in [`configs/split_public.json`](configs/split_public.json). `scripts/03f_import_public.py` converts its transcripts to the project spelling guide and excludes 87 of 1,159 segments: 21 longer than Whisper's 30 s window and 66 whose transcript does not match the audio by speaking rate. Neither the mirror nor the MGB site (which refuses automated access) states a licence we could read; it is used for non-commercial academic research with citation.
 - **Project recordings** are consented, private, and live outside the repository. The natural-speech speaker split in [`configs/split.json`](configs/split.json) (seed 42) is unchanged; speakers recorded later can still be added and evaluated as a separate diary test.
-- **Emotion model.** Cross-lingual (decision of 2026-12-05): trained and tuned on English acted speech (RAVDESS, CREMA-D), tested on the Egyptian speakers who recorded the acted set (8 sentences, 4 styles, 2 takes). MFCC and prosody SVM (the proposal's) against an SVM on frozen Whisper Small encoder features.
+- **Emotion model.** Cross-lingual (decision of 2026-12-05): trained and tuned on English acted speech (RAVDESS, CREMA-D), tested on the Egyptian speakers who recorded the acted set (56 clips, one take per available style, with sad speech from only one speaker). MFCC and prosody SVM (the proposal's) against an SVM on frozen Whisper Small encoder features.
 
 Data is private and for academic use only. It lives outside the repository at `C:\ECHO_DATA`, which can be relocated with the `ECHO_DATA` environment variable.
 
@@ -93,7 +93,7 @@ Audio, consent records, checkpoints and predictions are never committed, and `.g
 
 ## How to run
 
-Open the notebooks in order and use **Run all**. Each one calls the scripts below through `echo.pipeline`, streams their output, skips steps that are already done, and never overwrites a prediction, run, freeze or final evaluation. A stopped notebook resumes where it stopped.
+Follow [the run order](docs/run_order.md). Keep the saved freezes and reports in place to review the archived experiments. Without them, notebooks 03, 04 and 07 can start training or inference. Pilot inference, new vocal-style experiments and study-plan creation require explicit opt-in. The times below describe fresh runs.
 
 | Notebook | What it does | Time on an RTX 3070 8 GB |
 |---|---|---|
@@ -104,7 +104,7 @@ Open the notebooks in order and use **Run all**. Each one calls the scripts belo
 | `04_final_evaluation` | Test predictions for every system, once; tables, bootstrap, success criteria, figures | about an hour |
 | `07_addendum_b2_turbo` | B2 candidates, Turbo baseline, 7 round-2 runs, selection, addendum freeze, one test run; figures for every system | many hours |
 | `05_vocal_style_classifier` | Vocal-style classifier: English data import, Egyptian recordings, selection, freeze, test once | about an hour the first time |
-| `06_usability_study` | Study plan and results (needs participants) | minutes |
+| `06_usability_study` | Review the paired study or prepare a new study | minutes |
 
 Before the freeze step in notebook 03, commit the code (`src`, `scripts`, `configs`, `app`, `tests`): the freeze records the commit and refuses a modified code state. Notebook outputs, logs and results may change.
 
@@ -224,7 +224,7 @@ At batch size 1 with gradient checkpointing and bf16 autocast, Whisper Small wit
 - [x] GPU memory profiling
 - [x] Scoring and data tools: normalization, WER and CER, manifest checks, audio conversion, inference runner
 - [x] LoRA training with validation-based selection and early stopping (code)
-- [x] Final evaluation with a paired bootstrap over whole test speakers (code)
+- [x] Final evaluation with a paired bootstrap over whole test programmes (code)
 - [x] Vocal-style classifier: SVM on MFCC and prosody features (code)
 - [x] Local diary app with editing, playback, save, delete and study mode
 - [x] Pilot: first recording transcribed; B runs; spelling and hesitation rules drafted on development data
@@ -233,7 +233,9 @@ At batch size 1 with gradient checkpointing and bf16 autocast, Whisper Small wit
 - [x] Train, select and freeze (notebook 03)
 - [x] Final evaluation (notebook 04)
 - [x] Addendum: B2, Whisper Large-v3 Turbo and round 2 (notebook 07)
-- [ ] Emotion recordings and the usability study
+- [x] Exploratory vocal-style evaluation on two Egyptian speakers
+- [x] Formative study with two testers and 20 corrections
+- [x] [Report, research paper, presentation and rehearsal guide](deliverables/)
 
 ## Limitations
 

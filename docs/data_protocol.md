@@ -8,7 +8,7 @@ All data lives in `C:\ECHO_DATA` (or the folder named by the `ECHO_DATA` environ
 
 | Folder | Contents |
 |---|---|
-| `consent/` | Consent records and the private key linking people to speaker IDs |
+| `consent/` | Consent records and the private keys linking people to speaker IDs and usability-study codes |
 | `raw/` | Original recordings, never modified |
 | `wav16k/` | 16 kHz mono conversions of the originals |
 | `clips/` | Diary clips of 5 to 20 seconds |
@@ -26,6 +26,7 @@ All data lives in `C:\ECHO_DATA` (or the folder named by the `ECHO_DATA` environ
 - Pilot speakers get IDs `P01`, `P02`, ... with the partition `pilot`. They are never given a corpus ID.
 - Read-speech speakers, who read a prepared script instead of speaking freely, get IDs `R01`, `R02`, ... with the partition `train`. They are not part of the 24-speaker natural-speech corpus, never appear in validation or test, and are used only by LoRA configurations whose `extra_sources` lists `"read"`. A reader must not be one of the 24 corpus speakers; the consent key in `consent/` records who each reader is.
 - Read speech is collected with the 20 scripts in `docs/reading_scripts/` (instructions there). Each reader of each script gets their own `R##` ID.
+- Free-speech speakers, who talk freely on the app's `/talk` page (up to 3 minutes per recording, cut at pauses into clips of 5 to 20 seconds) while a team member types each clip's transcript from the audio, get IDs `F01`, `F02`, ... with the partition `train`, under the same rules as read speech: never in validation or test, used only by LoRA configurations whose `extra_sources` lists `"free"`, and never one of the 24 corpus speakers. Names and student IDs are kept only in `consent/talk_key.csv`.
 - MGB-3 programmes get IDs `M` + programme number (for example `M25` = cooking_25), because MGB-3 has no speaker labels. Whole programmes are assigned to train, validation or test by `configs/split_public.json` (`scripts/01b_make_public_split.py`, seed 42). Clips may be 1 to 30 seconds. Transcripts are converted to `docs/transcription_guide.md` by `scripts/03f_import_public.py`, which also excludes segments whose transcript does not match the audio. Public data is a default source in every partition (decision of 2026-12-03).
 - Text-to-speech audio gets IDs `T01`, `T02`, ... (one per synthetic voice) with the partition `train`, and is used only by configurations whose `extra_sources` lists `"tts"`. A voice must not be cloned from, or chosen to imitate, any corpus speaker. Record the TTS service, voice, model and the service's terms on using its output for model training in the consent key. The reference is the script text given to the TTS, checked against the audio.
 

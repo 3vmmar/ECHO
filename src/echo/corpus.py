@@ -33,12 +33,14 @@ Natural and public data are the default sources in every partition; validation
 and test currently hold public programmes only (decision of 2026-12-03).
 - P01, P02, ..., "pilot": partition "pilot"; drafts rules and checks tools.
 - R01, R02, ..., "read": people reading a prepared script.
+- F01, F02, ..., "free": people talking freely; the transcript is typed from the
+  audio by the team (app page /talk).
 - T01, T02, ..., "tts": synthetic speech, one ID per synthetic voice.
-Read and TTS data are training-only extensions beyond the proposal: partition
-"train", never in validation or test, and used only by LoRA configurations that
-list them in "extra_sources". A reader must not be one of the 24 corpus
-speakers, and no TTS voice may be cloned from a corpus speaker, or the speaker
-split would leak.
+Read, free and TTS data are training-only extensions beyond the proposal:
+partition "train", never in validation or test, and used only by LoRA
+configurations that list them in "extra_sources". A reader or free speaker must
+not be one of the 24 corpus speakers, and no TTS voice may be cloned from a
+corpus speaker, or the speaker split would leak.
 
 Invariant: requesting the "test" partition raises TestPartitionLocked unless
 configs/frozen.json exists (diary clips) or configs/frozen_emotion.json exists
@@ -109,9 +111,9 @@ def _references():
     return refs
 
 
-SOURCES = {"S": "natural", "P": "pilot", "R": "read", "T": "tts", "M": "public"}
+SOURCES = {"S": "natural", "P": "pilot", "R": "read", "F": "free", "T": "tts", "M": "public"}
 DEFAULT_SOURCES = ("natural", "public")
-EXTRA_SOURCES = ("read", "tts")
+EXTRA_SOURCES = ("read", "free", "tts")
 PUBLIC_MIN_S, PUBLIC_MAX_S = 1.0, 30.0
 
 

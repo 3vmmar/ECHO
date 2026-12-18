@@ -36,6 +36,7 @@ def test_b2_choice_is_the_lowest_validation_wer_and_deterministic():
 
 def test_turbo_selection_matches_model_quantization_and_revision(tmp_path, monkeypatch):
     monkeypatch.setattr(paths, "RUNS_DIR", tmp_path)
+    monkeypatch.setattr(paths, "PREDICTIONS_DIR", tmp_path)
     rev = asr.addendum()["systems"]["C-T"]["revision"]
 
     def run(name, quant, wer, revision):
@@ -43,12 +44,12 @@ def test_turbo_selection_matches_model_quantization_and_revision(tmp_path, monke
             "kind": "lora", "name": name, "best_step": 100, "best_val_wer": wer, "full_val_wer": wer,
             "config": {"base_model": TURBO, "quantization": quant, "revision": revision}}), encoding="utf-8")
 
-    run("t_a", None, 0.30, rev)
-    run("t_b", None, 0.20, "other-revision")
-    run("t_q", "4bit", 0.32, rev)
+    run("t_r16_attn", None, 0.30, rev)
+    run("t_r16_all", None, 0.20, "other-revision")
+    run("t_q16_attn", "4bit", 0.32, rev)
     picks = pipeline.addendum_selection()["runs"]
-    assert picks["C-T"]["name"] == "t_a"
-    assert picks["C-TQ"]["name"] == "t_q"
+    assert picks["C-T"]["name"] == "t_r16_attn"
+    assert picks["C-TQ"]["name"] == "t_q16_attn"
     assert "C-T" not in pipeline.selection(), "Turbo runs never enter the frozen selection"
 
 
@@ -63,8 +64,10 @@ def test_turbo_configs_match_their_added_systems():
 def test_search_space_splits_cleanly_between_the_rounds():
     added = asr.addendum()["search_space"]
     names = {f.stem for f in paths.LORA_CONFIG_DIR.glob("*.json")}
-    assert set(added) <= names
-    assert len(names - set(added)) == 10, "round 1 (notebook 03) has exactly its 10 frozen configurations"
+    later = set(pipeline.round3()["search_space"])
+    assert set(added) <= names and later <= names and not later & set(added)
+    assert names - set(added) - later == set(pipeline.ROUND1_RUNS)
+    assert len(set(pipeline.ROUND1_RUNS)) == len(pipeline.ROUND1_RUNS) == 10
     adapted = {(s["model"], s.get("quantization")) for s in asr.addendum()["systems"].values() if s["lora"]}
     for n in added:
         cfg = load_config(paths.LORA_CONFIG_DIR / f"{n}.json")
@@ -73,6 +76,7 @@ def test_search_space_splits_cleanly_between_the_rounds():
 
 def test_round_two_selects_across_both_rounds(tmp_path, monkeypatch):
     monkeypatch.setattr(paths, "RUNS_DIR", tmp_path)
+    monkeypatch.setattr(paths, "PREDICTIONS_DIR", tmp_path)
 
     def run(name, model, quant, wer):
         (tmp_path / f"{name}.json").write_text(json.dumps({
@@ -83,6 +87,24 @@ def test_round_two_selects_across_both_rounds(tmp_path, monkeypatch):
     run("m_r16_all", "openai/whisper-medium", None, 0.31)
     run("s_r16_all", "openai/whisper-small", None, 0.43)
     run("s_r32_all_read", "openai/whisper-small", None, 0.45)
+    assert pipeline.selection()["C-M"]["name"] == "m_r16_attn"
     picks = pipeline.addendum_selection()["runs"]
     assert picks["C-M2"]["name"] == "m_r16_all"
     assert picks["C2"]["name"] == "s_r16_all", "a round-1 run can still be the best"
+
+
+def test_round_three_is_c_t_plus_collected_speech_and_never_changes_earlier_selections(tmp_path, monkeypatch):
+    r3 = pipeline.round3()
+    base = load_config(paths.LORA_CONFIG_DIR / f"{r3['baseline']['run']}.json")
+    for name in r3["search_space"]:
+        cfg = load_config(paths.LORA_CONFIG_DIR / f"{name}.json")
+        assert set(cfg["extra_sources"]) == {"read", "free"}, "read speech from /collect, free speech from /talk"
+        assert {k: v for k, v in cfg.items() if k not in ("name", "extra_sources")} ==             {k: v for k, v in base.items() if k not in ("name", "extra_sources")}
+    monkeypatch.setattr(paths, "RUNS_DIR", tmp_path)
+    monkeypatch.setattr(paths, "PREDICTIONS_DIR", tmp_path)
+    rev = asr.addendum()["systems"]["C-T"]["revision"]
+    for name, wer in ((r3["baseline"]["run"], 0.325), (r3["search_space"][0], 0.30)):
+        (tmp_path / f"{name}.json").write_text(json.dumps({
+            "kind": "lora", "name": name, "best_step": 100, "best_val_wer": wer, "full_val_wer": wer,
+            "config": {"base_model": TURBO, "quantization": None, "revision": rev}}), encoding="utf-8")
+    assert pipeline.addendum_selection()["runs"]["C-T"]["name"] == r3["baseline"]["run"]

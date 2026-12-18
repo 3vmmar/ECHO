@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ebedf4">
+<title>ECHO settings</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 28'%3E%3Crect width='28' height='28' rx='9' fill='%230f1a3d'/%3E%3Cpath d='M7.5 12.5v3M10.75 9.5v9M14 6.5v15M17.25 10v8M20.5 12.5v3' stroke='%23f3f5fb' stroke-width='2.2' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="/static/app.css">
+<script src="/static/i18n.js"></script>
+</head>
+<body>
+<header class="topnav" id="top"></header>
+
+<main class="page" id="main" hidden>
+<div class="settings-layout">
+  <aside class="settings-side">
+    <header class="page-head" data-rise>
+      <div><h1 data-t-html="st.h">Settings.</h1><p class="sub" data-t="st.sub">Your profile, your language and your data.</p></div>
+    </header>
+    <nav class="toc" id="toc" data-rise style="--d:1" aria-labelledby="tocLabel">
+      <span class="visually-hidden" id="tocLabel" data-t="st.toc">On this page</span>
+      <a href="#sProfile"><span data-icon="users"></span><span data-t="st.profile">Profile</span></a>
+      <a href="#sLang"><span data-icon="globe"></span><span data-t="st.lang">Language</span></a>
+      <a href="#sData"><span data-icon="download"></span><span data-t="st.data">Your data</span></a>
+      <a href="#sEngine"><span data-icon="cpu"></span><span data-t="st.engine">Speech recognition</span></a>
+      <a href="#sDanger" class="danger"><span data-icon="trash"></span><span data-t="st.dangerzone">Delete</span></a>
+    </nav>
+  </aside>
+
+  <div class="groups">
+    <section class="group" data-rise style="--d:1" id="sProfile" aria-labelledby="gProfile">
+      <h2 id="gProfile" data-t="st.profile">Profile</h2>
+      <div class="setting">
+        <div class="whoami"><span id="avatar"></span><div><strong id="name" dir="auto"></strong><span id="pin"></span></div></div>
+        <div class="ctl"><button class="btn soft small" id="switch" type="button"><span data-icon="users"></span><span data-t="st.switch">Switch person</span></button></div>
+      </div>
+    </section>
+
+    <section class="group" data-rise style="--d:2" id="sLang" aria-labelledby="gLang">
+      <h2 id="gLang" data-t="st.lang">Language</h2>
+      <div class="setting">
+        <div><h3 data-t="st.langh">Interface language</h3><p data-t="st.langlede">The whole app, in English or Arabic. Arabic reads right to left.</p></div>
+        <div class="ctl"><div class="seg" id="langSeg" role="group" aria-labelledby="gLang"><span class="ind" aria-hidden="true"></span>
+          <button type="button" data-lang="en" lang="en">English</button><button type="button" data-lang="ar" lang="ar">العربية</button></div></div>
+      </div>
+    </section>
+
+    <section class="group" data-rise style="--d:3" id="sData" aria-labelledby="gData">
+      <h2 id="gData" data-t="st.data">Your data</h2>
+      <div class="setting">
+        <div><h3 data-t="st.dl">Download my diary</h3><p data-t="st.datalede">Every transcript as a text file. Your recordings and transcripts are stored only on this computer.</p>
+          <p class="totals num" id="totals"></p></div>
+        <div class="ctl"><a class="btn soft small" id="download" href="/api/export" download><span data-icon="download"></span><span data-t="st.download">Download</span></a></div>
+      </div>
+    </section>
+
+    <section class="group" data-rise style="--d:4" id="sEngine" aria-labelledby="gEngine">
+      <h2 id="gEngine" data-t="st.engine">Speech recognition</h2>
+      <p class="glede" data-t="st.enginelede">Everything runs on this computer. Nothing is sent over the internet.</p>
+      <div class="facts">
+        <div class="fact"><span data-t="st.system">Recognizer</span><strong><i class="on"></i><span id="system"></span></strong></div>
+        <div class="fact"><span data-t="st.style">Vocal style</span><strong><i id="styleDot"></i><span id="style"></span></strong></div>
+        <div class="fact"><span data-t="st.sentiment">Text sentiment</span><strong><i id="sentDot"></i><span id="sentiment"></span></strong></div>
+      </div>
+    </section>
+
+    <section class="group danger" data-rise style="--d:5" id="sDanger" aria-labelledby="gDanger">
+      <h2 id="gDanger" data-t="st.dangerzone">Delete</h2>
+      <div class="setting">
+        <div><h3 data-t="st.danger">Delete my diary</h3><p data-t="st.dangerlede">Removes your profile, every recording and every transcript from this computer. This cannot be undone.</p></div>
+        <div class="ctl"><button class="btn danger small" id="delete" type="button"><span data-icon="trash"></span><span data-t="st.delete">Delete my diary</span></button></div>
+      </div>
+    </section>
+  </div>
+</div>
+</main>
+
+<nav class="bottomnav" id="bottom"></nav>
+<script src="/static/shell.js"></script>
+<script src="/static/settings.js"></script>
+</body>
+</html>

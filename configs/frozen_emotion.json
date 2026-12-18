@@ -1,0 +1,25 @@
+{
+ "git_commit": "32c55ce84b14e06a72d21e7bb535f2d90f0962fe",
+ "systems": {
+  "V-MFCC": "MFCC and prosody + SVM, English training speakers",
+  "V-W": "Whisper Small encoder (frozen) + SVM, English training speakers",
+  "V-MFCC+EG": "V-MFCC settings, English + the other Egyptian speaker, language-balanced weights",
+  "V-W+EG": "V-W settings, English + the other Egyptian speaker, language-balanced weights"
+ },
+ "target_macro_f1": 0.55,
+ "selection_sha256": "b2d9425f939c52cf",
+ "models_sha256": {
+  "V-MFCC": "3d123a86efbbef33",
+  "V-W": "fb77b0bd0e7a9cb5"
+ },
+ "manifests_sha256": {
+  "english_emotion_manifest.csv": "b9d1ec763845f14d",
+  "emotion_manifest.csv": "177182a9bf8541bd"
+ },
+ "split_sha256": "7308f7cc771e796d",
+ "egyptian_speakers": {
+  "S01": 32,
+  "S03": 24
+ },
+ "egyptian_weighting": "language-balanced: Egyptian clips weighted n_english / n_egyptian"
+}

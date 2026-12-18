@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ebedf4">
+<title>ECHO: tell us about your day</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 28'%3E%3Crect width='28' height='28' rx='9' fill='%230f1a3d'/%3E%3Cpath d='M7.5 12.5v3M10.75 9.5v9M14 6.5v15M17.25 10v8M20.5 12.5v3' stroke='%23f3f5fb' stroke-width='2.2' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="/static/app.css">
+<script>if (!localStorage.getItem("echo.lang")) localStorage.setItem("echo.lang", "ar");</script>
+<script src="/static/i18n.js"></script>
+</head>
+<body>
+<header class="topnav" id="top"></header>
+
+<main class="page collect" id="main" hidden>
+  <header class="page-head" data-rise>
+    <div><h1 data-t-html="k.h">Tell us about <em>your day.</em></h1><p class="sub" data-t="k.sub"></p></div>
+    <ol class="steps" id="steps" aria-label="Steps">
+      <li data-step="agree"><i>1</i><span data-t="k.s1"></span></li>
+      <li data-step="write"><i>2</i><span data-t="k.s2"></span></li>
+      <li data-step="read"><i>3</i><span data-t="k.s3"></span></li>
+      <li data-step="done"><i>4</i><span data-t="k.s4"></span></li>
+    </ol>
+  </header>
+
+  <!-- 1. Consent -->
+  <section class="kstep" id="sAgree" data-rise style="--d:1" aria-labelledby="agreeH">
+    <div class="tray"><div class="plate kplate">
+      <h2 id="agreeH" data-t="k.agreeh">Before you start</h2>
+      <div class="terms">
+        <div><span data-icon="edit"></span><h3 data-t="k.t1h"></h3><p data-t="k.t1"></p></div>
+        <div><span data-icon="wave"></span><h3 data-t="k.t2h"></h3><p data-t="k.t2"></p></div>
+        <div><span data-icon="shield"></span><h3 data-t="k.t3h"></h3><p data-t="k.t3"></p></div>
+        <div><span data-icon="users"></span><h3 data-t="k.t4h"></h3><p data-t="k.t4"></p></div>
+      </div>
+      <p class="private"><span data-icon="lock"></span><span data-t="k.private"></span></p>
+      <form class="agree" id="agreeForm" novalidate>
+        <label class="field"><span data-t="k.name">Your name</span>
+          <input class="input" id="name" type="text" autocomplete="off" spellcheck="false" dir="auto" required></label>
+        <label class="check"><input type="checkbox" id="agree"><i aria-hidden="true"></i><span data-t="k.agree"></span></label>
+        <label class="check"><input type="checkbox" id="fresh"><i aria-hidden="true"></i><span data-t="k.fresh"></span></label>
+        <button class="btn accent" id="begin" type="submit" disabled><span data-t="k.begin">Start</span><span class="ico"><span data-icon="arrow"></span></span></button>
+      </form>
+    </div></div>
+  </section>
+
+  <!-- 2. Writing -->
+  <section class="kstep" id="sWrite" hidden aria-labelledby="writeH">
+    <div class="tray"><div class="plate kplate">
+      <div class="khead"><h2 id="writeH" data-t-html="k.writeh">Write it down <em>first.</em></h2><button class="textbtn" type="button" data-end data-t="k.notyou"></button></div>
+      <ol class="krules">
+        <li><i>1</i><span data-t="k.r1"></span></li>
+        <li><i>2</i><span data-t="k.r2"></span></li>
+        <li><i>3</i><span data-t-html="k.r3"></span></li>
+        <li><i>4</i><span data-t-html="k.r4"></span></li>
+      </ol>
+      <label class="visually-hidden" for="text" data-t="k.textlabel">Your day</label>
+      <textarea class="input transcript" id="text" dir="rtl" rows="8"></textarea>
+      <div class="lines" id="lines" aria-live="polite"></div>
+      <div class="kacts">
+        <p class="tally num" id="tally"></p>
+        <button class="btn accent" id="toRead" type="button" disabled><span data-t="k.toread">Start reading</span><span class="ico"><span data-icon="arrow"></span></span></button>
+      </div>
+    </div></div>
+  </section>
+
+  <!-- 3. Reading, one sentence at a time -->
+  <section class="kstep" id="sRead" hidden aria-labelledby="readH">
+    <div class="tray"><div class="plate kplate reading">
+      <div class="khead">
+        <p class="count num" id="readH"></p>
+        <div class="khead-end"><button class="textbtn" type="button" id="editBtn" data-t="k.edit">Edit the text</button><button class="textbtn" type="button" data-end data-t="k.notyou"></button></div>
+      </div>
+      <div class="kmeter" aria-hidden="true"><i id="meter"></i></div>
+      <p class="say" id="say" dir="rtl"></p>
+      <div class="editbox" id="editBox" hidden>
+        <label class="field"><span data-t="k.edithint"></span>
+          <textarea class="input transcript" id="editText" dir="rtl" rows="3"></textarea></label>
+        <div class="kacts"><button class="btn soft small" type="button" id="editCancel" data-t="k.cancel">Cancel</button>
+          <button class="btn small" type="button" id="editSave" data-t="k.editsave">Use this text</button></div>
+      </div>
+      <div class="krec">
+        <div class="stage small" id="stage" data-state="idle">
+          <div class="halo" aria-hidden="true"></div>
+          <canvas id="ring" aria-hidden="true"></canvas>
+          <button class="orb" id="rec" type="button"><span class="paint" id="orbPaint" aria-hidden="true"></span><span class="glyph" id="glyph"></span></button>
+        </div>
+        <div class="readout">
+          <div class="timer" aria-hidden="true"><strong id="secs">0.0</strong><span id="of"></span></div>
+          <p class="state" role="status"><i></i><span id="stateText"></span></p>
+          <p class="hint" id="recHint"></p>
+        </div>
+      </div>
+      <div class="take" id="take" hidden>
+        <div id="takePlayer"></div>
+        <div class="kacts">
+          <button class="btn soft" type="button" id="again"><span data-t="k.again">Record again</span></button>
+          <button class="btn accent" type="button" id="keep"><span data-t="k.keep">Keep it</span><span class="ico"><span data-icon="check"></span></span></button>
+        </div>
+        <p class="hint kbd-hint" data-t-html="k.keyhint"></p>
+      </div>
+      <div class="kept"><span class="hint" id="keptText"></span><button class="textbtn" type="button" id="undo" hidden data-t="k.undo"></button></div>
+    </div></div>
+  </section>
+
+  <!-- 4. Done -->
+  <section class="kstep" id="sDone" hidden aria-labelledby="doneH">
+    <div class="tray"><div class="plate kplate done">
+      <span class="badge" data-icon="check"></span>
+      <h2 id="doneH" data-t-html="k.doneh">That's everything. <em>Thank you.</em></h2>
+      <p class="lede" id="doneText"></p>
+      <p class="kcode"><span data-t="k.code"></span> <strong class="num" id="doneCode"></strong></p>
+      <button class="btn accent" type="button" id="nextPerson"><span data-t="k.next">Next person</span><span class="ico"><span data-icon="users"></span></span></button>
+    </div></div>
+  </section>
+</main>
+
+<script src="/static/shell.js"></script>
+<script src="/static/collect.js"></script>
+</body>
+</html>

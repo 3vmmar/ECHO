@@ -22,9 +22,9 @@ Interface
 - report(summary): a readable account of a finished run (settings, epochs,
   stopping point, scores, cost and the validation curve).
 - val_wer(run): the run's strict WER on all validation clips ("full_val_wer").
-- selection(): per adapted system, the successful run with the lowest
-  val_wer among runs whose base model and quantization match that system in
-  configs/protocol.json.
+- selection(): lowest full validation WER per adapted system among the
+  ten original runs. The addendum separately considers rounds 1 and 2.
+- round3(): configs/protocol_round3.json as a dict, or None.
 - freeze(): 08_freeze_protocol.py with selection(), unless already frozen.
 - addendum_selection(), freeze_addendum(), addendum_test(): the same three
   steps for the systems added after the freeze (B2 and Whisper Large-v3
@@ -42,8 +42,17 @@ import subprocess
 import sys
 
 from echo import addendum as addendum_module
-from echo import paths, records
-from echo.asr import addendum, protocol
+from echo import evaluation, paths, records
+from echo.asr import addendum, addendum_hash, protocol
+
+
+# Original notebook 03 order, declared before training. Later configurations
+# share model families with these runs and must never enter this selection.
+ROUND1_RUNS = (
+    "s_r16_attn", "s_q16_attn", "m_r16_attn", "m_q16_attn",
+    "s_r8_attn", "s_r32_attn", "s_r16_all", "s_q16_all",
+    "s_r16_attn_lr1e-4", "s_r16_attn_read",
+)
 
 
 class StepFailed(RuntimeError):
@@ -154,8 +163,8 @@ def report(s):
         f"  early stop   untrained {_pct(s['baseline_val_wer'])} -> best {_pct(s['best_val_wer'])} "
         f"on {s.get('early_stop_clips')} clips",
         f"  validation   strict WER {_pct(s.get('full_val_wer'))} on all {s.get('val_clips')} clips"
-        + (f" | CER {_pct(s['full_val']['cer'])} | looping outputs {s['full_val']['looping']}" if s.get("full_val") else ""),
-        f"  cost         {s.get('seconds', 0) / 60:.1f} min | peak GPU {s.get('peak_gpu_gb')} GB training, "
+        + (f" | CER {_pct(s['full_val']['cer'])} | outputs >2x reference length {s['full_val']['looping']}" if s.get("full_val") else ""),
+        f"  cost         {s['seconds'] / 60:.1f} min total | peak GPU {s.get('peak_gpu_gb')} GB training, "
         f"{s.get('peak_eval_gpu_gb')} GB decoding",
         "  curve        step  epoch  train loss  early-stop WER",
     ]
@@ -167,16 +176,21 @@ def report(s):
 
 
 def val_wer(run):
-    return run.get("full_val_wer", run["best_val_wer"])
+    return run.get("full_val_wer")
 
 
-def selection(systems=None):
-    """Per adapted system, the finished run with the lowest full validation WER whose base model,
-    quantization and (if pinned) revision match the system. Defaults to the frozen protocol's systems."""
-    runs = [json.loads(f.read_text(encoding="utf-8")) for f in sorted(paths.RUNS_DIR.glob("*.json"))]
-    runs = [r for r in runs if r.get("kind") == "lora" and r.get("best_step") is not None]
+def round3():
+    f = paths.CONFIG_DIR / "protocol_round3.json"
+    return json.loads(f.read_text(encoding="utf-8")) if f.exists() else None
+
+
+def selection(systems=None, *, run_names=ROUND1_RUNS):
+    """Match model, quantization and pinned revision within the declared search space."""
+    runs = [r for name in sorted(run_names) if (r := run_summary(name))
+            and r.get("kind") == "lora" and r["name"] == name and r.get("best_step") is not None
+            and val_wer(r) is not None and math.isfinite(val_wer(r))]
     picks = {}
-    for system, spec in (systems or protocol()["systems"]).items():
+    for system, spec in (protocol()["systems"] if systems is None else systems).items():
         if not spec["lora"]:
             continue
         cands = [r for r in runs if r["config"]["base_model"] == spec["model"]
@@ -206,10 +220,29 @@ def freeze():
     return frozen()
 
 
-def final_test():
+def _checked_freeze():
     fr = frozen()
     if fr is None:
         raise StepFailed("Not frozen yet: run the freeze step in notebook 03 first.")
+    mismatch = evaluation.frozen_mismatches()
+    if mismatch:
+        raise StepFailed(f"Changed since the main freeze: {mismatch}")
+    return fr
+
+
+def _saved_report(out, fr, fa=None):
+    report = json.loads(out.read_text(encoding="utf-8"))
+    if report.get("frozen") != fr or report.get("frozen_addendum") != fa:
+        raise StepFailed(f"{out.name} does not match the current freeze.")
+    print(f"Using {out.name}. Skipping test inference and evaluation.")
+    return report
+
+
+def final_test():
+    fr = _checked_freeze()
+    out = paths.TABLES_DIR / "final_evaluation.json"
+    if out.exists():
+        return _saved_report(out, fr)
     for system, spec in protocol()["systems"].items():
         if spec["lora"]:
             if system not in fr["selected"]:
@@ -218,11 +251,7 @@ def final_test():
             transcribe(system, "test", adapter=fr["selected"][system]["adapter_dir"])
         else:
             transcribe(system, "test")
-    out = paths.TABLES_DIR / "final_evaluation.json"
-    if out.exists():
-        print(f"{out.name} exists; the final evaluation runs once. Skipped.")
-    else:
-        run_script("09_final_evaluation.py")
+    run_script("09_final_evaluation.py")
     return json.loads(out.read_text(encoding="utf-8"))
 
 
@@ -232,7 +261,7 @@ def addendum_selection():
     """B2 (lowest validation WER among the candidates with validation predictions) and the
     selected run for each added adapted system."""
     add = addendum()
-    picks = selection({s: v for s, v in add["systems"].items() if v["lora"]})
+    picks = selection(add["systems"], run_names=(*ROUND1_RUNS, *add["search_space"]))
     have = [s for s in add["b2_candidates"] if prediction_file(s, "val").exists()]
     wers = {s: addendum_module.val_wer(s) for s in have}
     return {"b2": addendum_module.b2_choice(wers) if wers else None, "b2_val_wer": wers, "runs": picks}
@@ -255,9 +284,16 @@ def freeze_addendum():
 
 
 def addendum_test():
+    fr = _checked_freeze()
     fa = addendum_module.frozen()
     if fa is None:
         raise StepFailed("The addendum is not frozen yet: run the addendum freeze step first.")
+    if (fa["addendum_sha256"] != addendum_hash()
+            or fa["frozen_sha256"] != records.file_hash(paths.CONFIG_DIR / "frozen.json")):
+        raise StepFailed("The addendum protocol or main freeze changed after the addendum freeze.")
+    out = paths.TABLES_DIR / "addendum_evaluation.json"
+    if out.exists():
+        return _saved_report(out, fr, fa)
     transcribe(fa["b2"]["system"], "test")
     for system, spec in addendum()["systems"].items():
         if spec.get("role") == "B2 candidate":
@@ -269,9 +305,5 @@ def addendum_test():
             transcribe(system, "test", adapter=fa["selected"][system]["adapter_dir"])
         else:
             transcribe(system, "test")
-    out = paths.TABLES_DIR / "addendum_evaluation.json"
-    if out.exists():
-        print(f"{out.name} exists; the addendum evaluation runs once. Skipped.")
-    else:
-        run_script("09b_addendum_evaluation.py")
+    run_script("09b_addendum_evaluation.py")
     return json.loads(out.read_text(encoding="utf-8"))

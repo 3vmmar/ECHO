@@ -2,51 +2,111 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>ECHO study</title>
-<link rel="stylesheet" href="/static/style.css">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ebedf4">
+<title>ECHO: usability study</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 28'%3E%3Crect width='28' height='28' rx='9' fill='%230f1a3d'/%3E%3Cpath d='M7.5 12.5v3M10.75 9.5v9M14 6.5v15M17.25 10v8M20.5 12.5v3' stroke='%23f3f5fb' stroke-width='2.2' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="/static/app.css">
+<script>if (!localStorage.getItem("echo.lang")) localStorage.setItem("echo.lang", "ar");</script>
+<script src="/static/i18n.js"></script>
 </head>
 <body>
-<main>
-  <header>
-    <h1>ECHO correction study</h1>
-    <p class="muted">Listen to each clip and correct the transcript until it matches what was said. Then press Done.</p>
-  </header>
-  <section class="card" id="item" hidden>
-    <p class="muted" id="progress"></p>
-    <audio id="audio" controls></audio>
-    <textarea id="text" dir="auto" rows="5"></textarea>
-    <div class="row"><button id="done">Done</button></div>
-  </section>
-  <p id="message" class="muted"></p>
-</main>
-<script>
-const $ = (id) => document.getElementById(id);
-const participant = new URLSearchParams(location.search).get("p");
-let index = 0, shownAt = 0, replays = 0;
+<header class="topnav" id="top"></header>
 
-async function show() {
-  const res = await fetch(`/api/study/${participant}/${index}`);
-  if (!res.ok) { $("item").hidden = true; $("message").textContent = index ? "All done. Thank you." : "Unknown participant."; return; }
-  const item = await res.json();
-  $("progress").textContent = `Clip ${item.index + 1} of ${item.total}`;
-  $("audio").src = item.audio;
-  $("text").value = item.text;
-  replays = 0;
-  $("item").hidden = false;
-  shownAt = performance.now();
-}
-$("audio").onplay = () => { replays += 1; };
-$("done").onclick = async () => {
-  await fetch(`/api/study/${participant}/${index}`, {
-    method: "POST", headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ final_text: $("text").value, seconds: (performance.now() - shownAt) / 1000,
-                           replays: Math.max(0, replays - 1) }),
-  });
-  index += 1;
-  show();
-};
-if (participant) show(); else $("message").textContent = "Open this page as /study?p=<participant id>.";
-</script>
+<main class="page collect study" id="main" hidden>
+  <header class="page-head" data-rise>
+    <div><h1 data-t-html="st.h">Usability <em>study</em></h1><p class="sub" data-t="st.sub"></p></div>
+    <ol class="steps" id="steps" aria-label="Steps">
+      <li data-step="consent"><i>1</i><span data-t="st.s1"></span></li>
+      <li data-step="correct"><i>2</i><span data-t="st.s2"></span></li>
+      <li data-step="tasks"><i>3</i><span data-t="st.s3"></span></li>
+      <li data-step="done"><i>4</i><span data-t="st.s4"></span></li>
+    </ol>
+  </header>
+
+  <!-- The sessions: each tester's progress, and the summary once all four are done -->
+  <section class="kstep" id="sHome" data-rise style="--d:1" aria-labelledby="homeH">
+    <div class="tray"><div class="plate kplate">
+      <div class="khead"><h2 id="homeH" data-t="st.homeh">Testers</h2><p class="hint" data-t="st.homehint"></p></div>
+      <ol class="testers" id="testers"></ol>
+      <div class="ssum" id="summary" hidden></div>
+      <p class="hint" id="waitSum" data-t="st.waitsum"></p>
+    </div></div>
+  </section>
+
+  <!-- 1. Consent -->
+  <section class="kstep" id="sConsent" hidden aria-labelledby="consentH">
+    <div class="tray"><div class="plate kplate">
+      <div class="khead"><h2 id="consentH"><span data-t="st.consenth">Before you start</span> <span class="chip navy num" data-code></span></h2>
+        <button class="textbtn" type="button" data-home data-t="st.back"></button></div>
+      <div class="terms">
+        <div><span data-icon="edit"></span><h3 data-t="st.t1h"></h3><p data-t="st.t1"></p></div>
+        <div><span data-icon="wave"></span><h3 data-t="st.t2h"></h3><p data-t="st.t2"></p></div>
+        <div><span data-icon="shield"></span><h3 data-t="st.t3h"></h3><p data-t="st.t3"></p></div>
+        <div><span data-icon="users"></span><h3 data-t="st.t4h"></h3><p data-t="st.t4"></p></div>
+      </div>
+      <form class="agree" id="consentForm" novalidate>
+        <label class="field"><span data-t="st.name">Your name</span>
+          <input class="input" id="name" type="text" autocomplete="off" spellcheck="false" dir="auto"></label>
+        <label class="check"><input type="checkbox" id="agree"><i aria-hidden="true"></i><span data-t="st.agree"></span></label>
+        <button class="btn accent" id="begin" type="submit" disabled><span data-t="st.begin">Start</span><span class="ico"><span data-icon="arrow"></span></span></button>
+      </form>
+    </div></div>
+  </section>
+
+  <!-- 2. Correcting the drafts. The system behind each draft is never shown. -->
+  <section class="kstep" id="sCorrect" hidden aria-labelledby="corrH">
+    <div class="tray"><div class="plate kplate">
+      <div class="khead"><h2 id="corrH"><span data-t="st.corrh">Correct the text</span> <span class="chip navy num" data-code></span></h2>
+        <p class="count num" id="progress"></p></div>
+      <div class="meter" aria-hidden="true"><span id="progressFill"></span></div>
+      <ul class="trules">
+        <li data-t="st.r1"></li><li data-t="st.r2"></li><li data-t-html="st.r3"></li><li data-t="st.r4"></li>
+      </ul>
+      <div id="player"></div>
+      <label class="visually-hidden" for="text" data-t="st.label">Text to correct</label>
+      <textarea class="input transcript" id="text" dir="rtl" rows="4" spellcheck="false"></textarea>
+      <div class="kacts">
+        <p class="hint kbd-hint" data-t-html="st.donehint"></p>
+        <button class="btn accent" type="button" id="done"><span data-t="st.done">Done</span><span class="ico"><span data-icon="check"></span></span></button>
+      </div>
+    </div></div>
+  </section>
+
+  <!-- 3. Diary tasks: the tester uses the diary; the person running the session ticks and notes -->
+  <section class="kstep" id="sTasks" hidden aria-labelledby="tasksH">
+    <div class="tray"><div class="plate kplate">
+      <div class="khead"><h2 id="tasksH"><span data-t="st.tasksh">Diary tasks</span> <span class="chip navy num" data-code></span></h2>
+        <button class="textbtn" type="button" data-home data-t="st.back"></button></div>
+      <ol class="tsteps">
+        <li><span data-t-html="st.k1"></span></li><li><span data-t="st.k2"></span></li><li><span data-t="st.k3"></span></li><li><span data-t="st.k4"></span></li>
+      </ol>
+      <a class="btn soft" id="openDiary" href="/" target="_blank" rel="noopener"><span data-t="st.open">Open the diary</span><span class="ico"><span data-icon="out"></span></span></a>
+      <div class="facil">
+        <h3 data-t="st.facilh">For the person running the session</h3>
+        <p class="hint" data-t="st.facil"></p>
+        <div class="ticks" id="ticks"></div>
+        <p class="hint" id="seen" aria-live="polite"></p>
+        <label class="field"><span data-t="st.notes">Notes: anything that confused them or went wrong</span>
+          <textarea class="input" id="notes" rows="3" dir="auto"></textarea></label>
+        <div class="kacts"><span></span>
+          <button class="btn accent" type="button" id="saveTasks"><span data-t="st.savetasks">Save and finish</span><span class="ico"><span data-icon="check"></span></span></button></div>
+      </div>
+    </div></div>
+  </section>
+
+  <!-- 4. Done -->
+  <section class="kstep" id="sDone" hidden aria-labelledby="doneH">
+    <div class="tray"><div class="plate kplate done">
+      <span class="badge" data-icon="check"></span>
+      <h2 id="doneH" data-t-html="st.doneh">That's everything. <em>Thank you.</em></h2>
+      <p class="lede" data-t="st.donetext"></p>
+      <button class="btn accent" type="button" data-home><span data-t="st.next">Back to the testers</span><span class="ico"><span data-icon="users"></span></span></button>
+    </div></div>
+  </section>
+</main>
+
+<script src="/static/shell.js"></script>
+<script src="/static/study.js"></script>
 </body>
 </html>
